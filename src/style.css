@@ -137,3 +137,25 @@ h1 span{font-family:inherit;font-style:normal;font-weight:650;color:#aeb8d4;lett
   .objective-card{bottom:210px}.objective-main{margin:8px 0}.objective-main p{display:none}
   .arcade-score{top:176px;padding:8px 10px}.arcade-score>strong{font-size:23px}
 }
+.vehicle-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.vehicle-card{min-width:0;text-align:left;background:#1a1d26;border:1px solid #ffffff12;border-radius:10px;padding:0 0 12px;overflow:hidden;color:var(--ink)}
+.vehicle-card img{display:block;width:100%;height:auto;aspect-ratio:720/440;object-fit:contain}
+.vehicle-card strong,.vehicle-card span{display:block;margin:0 12px}
+.vehicle-card strong{font-size:12px;margin-top:3px}
+.vehicle-card span{font-size:10px;color:#aab1bf;margin-top:5px}
+.vehicle-card:hover{border-color:#ffffff40}
+.vehicle-card[aria-pressed=true]{border-color:#b7ee7980;background:#222c26}
+.vehicle-card[aria-pressed=true] strong{color:var(--green)}
+.vehicle-summary{font-size:11px;line-height:1.75;color:#aab1bf;margin:13px 0 22px}
+.garage-bottom{position:sticky;bottom:-32px;background:#15171f;border-top:1px solid #ffffff16;padding:17px 0;z-index:2}
+.garage-bottom .primary-button{white-space:normal;flex-shrink:0;max-width:55%}
+@media(max-width:600px){
+  .vehicle-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vehicle-card strong{font-size:12px}
+  .vehicle-summary{font-size:10px}
+  .garage-bottom{bottom:-21px;padding:12px 0}
+  .garage-bottom .primary-button{max-width:none}
+  .level-chip{max-width:195px}
+  .level-chip small{line-height:1.4}
+  .objective-card{width:min(208px,calc(50vw - 32px))}
+}

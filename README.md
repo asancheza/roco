@@ -1,8 +1,8 @@
-# Roco — World Tour
+# Roco — World Tour / Fleet Edition
 
 [Jugar en el navegador](https://alejandrosanchezacosta.com/roco/) · [Miami Express](https://alejandrosanchezacosta.com/roco/play/?city=miami) · [Código fuente](https://github.com/asancheza/roco)
 
-Arcade 3D de repartos con un robot de seis ruedas. Doce destinos, siete autopistas continuas, contrarreloj, pedidos dobles, mejoras y combos. Interfaz de grafito inspirada en Linear y mundos de colores. Incluye una portada y el juego en `play/`. Three.js y Vite; sin modelos externos, fuentes remotas, cuentas ni servicios de backend. Open source con licencia MIT.
+Arcade 3D de transporte con siete vehículos originales: Roco, bici cargo, moto express, coche taxi, 4x4, Cyber pickup angular y camión de mudanzas. Doce destinos, siete autopistas continuas, contrarreloj, pedidos dobles, mejoras y combos. Interfaz de grafito inspirada en Linear y mundos de colores. Incluye una portada y el juego en `play/`. Three.js y Vite; sin modelos externos, fuentes remotas, cuentas ni servicios de backend. Open source con licencia MIT.
 
 ## Ejecutar
 
@@ -21,6 +21,8 @@ Abre la dirección local que indique Vite para la portada; `/play/` abre el jueg
 
 `npm run smoke:world` conduce por las seis nuevas autopistas, comprueba la primera entrega automática, los objetivos y el modo libre con elevación. También valida los enlaces, las imágenes de la portada y la migración de un perfil publicado de seis ciudades.
 
+`npm run smoke:fleet` conduce los siete vehículos con teclado, completa sus servicios automáticos, espera el fin de un turno de mudanzas y comprueba su fantasma y récord tras recargar. También completa tres viajes de taxi en Noruega, recoge pasajeros y muebles en Madrid, prueba la bici con controles táctiles y verifica ambas portadas.
+
 ## Ciudades
 
 Bahía Bonita sirve como introducción. Madrid reinterpreta Gran Vía, Callao y Plaza de España con el Edificio España, Carrión, Cines Callao y Metrópolis. San Francisco tiene una cuadrícula de casas victorianas y un puente rojo; Bangkok, un canal y un mercado; Río, fachadas de colores, montañas y un paseo marítimo; Miami, arquitectura art déco y playa.
@@ -31,6 +33,16 @@ La expansión añade Tokio (autopista elevada y neones), Arizona/Ruta 66 (mesas,
 
 ## Contrarreloj y autopistas
 
+### Flota y servicios
+
+Todos los vehículos están disponibles desde el principio en el garaje. Cada uno tiene modelo procedural, ruedas animadas y diferencias reales de velocidad, turbo, respuesta al giro y protección. La bici es muy ágil y vulnerable; la moto gana velocidad; el taxi destaca en recta; el 4x4 protege mejor; la pickup angular combina turbo y giros amplios; el camión responde más despacio sin perder el ritmo arcade. Los equipos del taller se aplican además del vehículo.
+
+Roco, bici y moto llevan los pedidos originales. Coche, 4x4 y pickup transportan **pasajeros visibles a bordo**: golpes, frenazos y curvas bruscas reducen su confort. El camión lleva **muebles y cajas**: la mudanza paga más, pero su carga es más delicada. En ciudad, recoge en el marcador con F y vuelve a usar F en el destino. Solo los repartos permiten pedidos dobles con G.
+
+En autopista empiezas con carga o pasajero; cada salida completa el servicio y despacha el siguiente automáticamente, sin aparcar ni regresar al almacén. Los tres servicios ganan 10–25 segundos por destino en contrarreloj y completan tres destinos en ruta libre. Los pasajeros y muebles reaccionan a la conducción brusca también en autopista; los pedidos originales siguen asegurados.
+
+Récords y fantasmas se separan por vehículo, ciudad y modo. Los récords y trayectorias anteriores siguen perteneciendo a Roco; ampliar la flota no los sobrescribe. Los vehículos nuevos usan hasta 300 muestras adaptativas por fantasma para acotar el espacio de la flota completa; las trazas anteriores de Roco conservan su límite de 1.200. La selección se guarda localmente. Los enlaces admiten `?vehicle=bike`, `moto`, `car`, `offroad`, `cyber`, `truck` o `roco`, combinables con `city`.
+
 El modo predeterminado empieza con **90 segundos**. Cada entrega suma **10–25 segundos**, según distancia, rapidez y cuidado. Los pedidos siguen después de la tercera entrega; el turno termina al agotarse el reloj. Pausar o cambiar de pestaña detiene la cuenta atrás. En las ciudades, **F** recoge un pedido y **G** acepta dos: el segundo también se deteriora mientras lo llevas, pero puedes entregar ambos sin volver a Miga.
 
 **Siete autopistas cambian de dinámica:** carreteras con curvas, sin borde frontal ni límite longitudinal. Doce tramos reutilizables generan el escenario alrededor del robot mientras avanzas; las salidas aparecen cada 420 unidades. La cámara baja mira hacia delante, **W** sigue la dirección de la autopista, **A/D** cambia de carril y **Shift** activa el turbo. La carga está asegurada y no hay conos, barreras ni peatones cruzando.
@@ -39,7 +51,7 @@ Arrancas con el primer pedido cargado. Entra en el desvío señalado para entreg
 
 Las seis nuevas carreteras también permiten **Ruta libre**: tres entregas directas, sin cuenta atrás. Los puentes, salidas, sombra, robot y cámara siguen la misma elevación.
 
-En contrarreloj, mantener más del 110% de la velocidad base, hacia delante y dentro de la calzada durante 2,5 segundos de conducción rápida activa **Speed Flow**: puntos y un nivel de combo, hasta ×5. Aflojar hace bajar el progreso; no se gana estando quieto ni en pausa. Las entregas consecutivas añaden una bonificación creciente hasta 300 puntos base; perder una salida o chocar rompe esa racha.
+En contrarreloj, mantener más del 110% de la velocidad base de tu vehículo y equipo, hacia delante y dentro de la calzada durante 2,5 segundos de conducción rápida activa **Speed Flow**: puntos y un nivel de combo, hasta ×5. Aflojar hace bajar el progreso; no se gana estando quieto ni en pausa. Las entregas consecutivas añaden una bonificación creciente hasta 300 puntos base; perder una salida o chocar rompe esa racha.
 
 Cada turno contrarreloj tiene tres objetivos con recompensas únicas: en autopista, tres entregas, tres Speed Flow y 1,5 km; en ciudad, tres entregas, tres aceleradores y dos pedidos al 90%. Un fantasma translúcido reproduce la trayectoria de tu mejor puntuación al repetir una autopista en contrarreloj. Se guarda localmente al terminar el turno, con un máximo de 1.200 muestras por destino y muestreo adaptativo para mantener acotado el almacenamiento. Los récords de las versiones anteriores de tres y seis ciudades se conservan al ampliar a doce destinos.
 

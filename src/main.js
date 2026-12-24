@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { STOPS, depotFor, stopForIndex, newGame, orderFor, targetFor, distanceToTarget, interact, resetPosition, step, resultFor, formatTime, canInteract } from './game.js';
 import { LEVELS, EQUIPMENT, BOOST_PADS, RAMPS, actorsAt, hazardBoxes } from './levels.js';
-import { emptyProfile, readProfile, writeProfile, recordRun, MEDALS } from './profile.js';
+import { emptyProfile, readProfile, writeProfile, recordRun, recordsFor,ghostFor,saveGhost,MEDALS } from './profile.js';
 import {highwayX,highwayYaw,highwayHeight,highwayStop,highwayRoute,HIGHWAY_ROUTES,isHighway} from './highway.js';
 import {newReplay,captureReplay,replayAt} from './replay.js';
+import {VEHICLES,vehicleFor,serviceFor} from './fleet.js';
 
 const $ = (id) => document.getElementById(id);
 let profile = emptyProfile();
@@ -23,7 +24,9 @@ let selectedMode='arcade';
 const citySlugs=['bahia','madrid','sf','bangkok','rio',...Object.values(HIGHWAY_ROUTES).map((route)=>route.slug)];
 const requestedCity=citySlugs.indexOf(new URLSearchParams(location.search).get('city'));
 if(requestedCity>=0) selectedLevel=requestedCity;
-let state = newGame(selectedLevel,profile.equipment,selectedMode);
+const requestedVehicle=new URLSearchParams(location.search).get('vehicle');
+if(VEHICLES.some((vehicle)=>vehicle.id===requestedVehicle))profile.vehicle=requestedVehicle;
+let state = newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle);
 let world;
 let replay;
 let cityFilter='all';
@@ -93,29 +96,36 @@ function persist() {
   }
 }
 function renderGarage() {
+  const service=serviceFor({vehicle:profile.vehicle});
   $('level-list').innerHTML=LEVELS.map((level,i)=>{
-    const record=(selectedMode==='arcade'?profile.arcadeRecords:profile.records)[i];
-    const recordText=record?`${MEDALS[record.medal]} · ${selectedMode==='arcade'?record.delivered+' entregas':formatTime(record.time)}<br>${record.score.toLocaleString('es-ES')} puntos`:'Tu primera vuelta te espera';
+    const record=recordsFor(profile,selectedMode,profile.vehicle)[i];
+    const recordText=record?`${MEDALS[record.medal]} · ${selectedMode==='arcade'?record.delivered+' '+(record.delivered===1?service.unit:service.plural):formatTime(record.time)}<br>${record.score.toLocaleString('es-ES')} puntos`:'Tu primera vuelta te espera';
     const highway=isHighway({level:i,mode:selectedMode});
     const hidden=cityFilter==='highway'&&!highway||cityFilter==='city'&&highway;
     return `<button class="level-card${hidden?' hidden':''}" data-level="${i}" aria-pressed="${i===selectedLevel}" data-theme="${level.theme}"><span class="city-art" aria-hidden="true">${['☀','▥','≋','◇','♧','◒','▤','⌁','≋','◠','▥','✧'][i]}</span><span class="route-number">${String(i+1).padStart(2,'0')} · ${highway?'EXPRESS':'CITY'}</span><strong>${level.name}</strong><span class="route-subtitle">${highway?'Carretera continua · ':''}${level.subtitle}</span><span class="route-record">${recordText}</span></button>`;
   }).join('');
+  $('vehicle-list').innerHTML=VEHICLES.map((vehicle)=>`<button class="vehicle-card" data-vehicle="${vehicle.id}" aria-pressed="${vehicle.id===profile.vehicle}"><img src="../images/vehicle-${vehicle.id}.png" width="720" height="440" alt="" /><strong>${vehicle.name}</strong><span>${serviceFor({vehicle:vehicle.id}).name}</span></button>`).join('');
+  const vehicle=vehicleFor(profile.vehicle);
+  $('vehicle-summary').textContent=`${vehicle.description} Velocidad ${Math.round(vehicle.speed*100)}% · Agilidad ${Math.round(vehicle.handling*100)}% · Daño por golpe ${Math.round(vehicle.protection*100)}%. Referencia: Roco = 100%. Récords propios por vehículo y modo.`;
+  $('route-mode-description').textContent=`Sin cuenta atrás. Tres ${service.plural} a tu ritmo.`;
+  $('arcade-mode-description').textContent=`Cada ${service.unit} suma tiempo. Rachas, objetivos y tu fantasma récord en autopistas.`;
+  $('start-run').innerHTML=`${service.id==='passenger'?'Vamos a llevar pasajeros':service.id==='moving'?'Empezar la mudanza':'Vamos a repartir'} <span>↗</span>`;
   $('equipment-list').innerHTML=EQUIPMENT.map((gear)=>{
     const locked=gear.unlock>profile.unlocked;
     return `<button class="equipment-card" data-gear="${gear.id}" aria-pressed="${gear.id===profile.equipment}" ${locked?'disabled':''}><strong>${gear.name}${locked?' · bloqueado':''}</strong><span>${locked?`Completa ${LEVELS[gear.unlock-1].name} para desbloquearlo.`:gear.description}</span></button>`;
   }).join('');
   const level=LEVELS[selectedLevel];
   $('level-goal').textContent=isHighway({level:selectedLevel,mode:selectedMode})
-    ?`${highwayRoute(selectedLevel).name}: W acelera, A/D cambia de carril. Entra en cada salida: entrega automática. ${selectedMode==='arcade'?'Turbo + carretera limpia = Speed Flow, combos y objetivos.':'Tres entregas sin cuenta atrás.'}`
+    ?`${highwayRoute(selectedLevel).name}: W acelera, A/D cambia de carril. ${service.id==='parcel'?'Entregas automáticas':service.id==='passenger'?'Deja y recoge pasajeros automáticamente':'Descarga y carga muebles automáticamente'} en cada salida. ${selectedMode==='arcade'?'Turbo + carretera limpia = Speed Flow.':`Tres ${service.plural} sin cuenta atrás.`}`
     :selectedMode==='arcade'
-    ?'Empiezas con 90 s. Cada entrega suma 10–25 s. F recoge uno; G acepta dos. Oro: 6 entregas y 85% de cuidado.'
-    :`Ruta sin reloj: tres entregas. Oro: menos de ${formatTime(level.gold)} y 85% de cuidado.`;
+    ?`Empiezas con 90 s. Cada ${service.unit} suma 10–25 s. ${service.id==='parcel'?'F recoge uno; G acepta dos.':`F: ${service.action.toLowerCase()} / completar servicio.`} Oro: 6 ${service.plural} y 85% de cuidado.`
+    :`Ruta sin reloj: tres ${service.plural}. Oro: menos de ${formatTime(level.gold)} y 85% de cuidado.`;
   for(const button of document.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed',String(button.dataset.mode===selectedMode));
   $('garage-save-note').textContent=storageError||'Récords y medallas guardados solo en este navegador.';
   $('city-name').textContent=level.city;
   $('city-time').textContent=level.time;
   const phase=state.phase;
-  state=newGame(selectedLevel,profile.equipment,selectedMode);
+  state=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle);
   state.phase=phase;
   if(world) world.configure(selectedLevel,selectedMode);
 }
@@ -123,7 +133,7 @@ function openGarage() {
   if(state.phase==='playing') return;
   keys.clear();
   jumpRequested=false;
-  state=newGame(selectedLevel,profile.equipment,selectedMode);
+  state=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle);
   state.phase='menu';
   $('garage').classList.remove('hidden');
   $('finish').classList.add('hidden');
@@ -135,7 +145,7 @@ function openGarage() {
   document.body.classList.remove('playing','boosting');
   cameraReady=false;
   renderGarage();
-  $('start-run').focus();
+  $('close-garage').focus();
 }
 function closeGarage() {
   state.phase='intro';
@@ -145,7 +155,7 @@ function closeGarage() {
   $('start').focus();
 }
 function start() {
-  state = newGame(selectedLevel,profile.equipment,selectedMode);
+  state = newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle);
   replay=isHighway(state)&&selectedMode==='arcade'?newReplay(state):null;
   world.configure(selectedLevel,selectedMode);
   state.phase = 'playing';
@@ -167,7 +177,7 @@ function start() {
   $('city-time').textContent=LEVELS[state.level].time;
   $('level-number').textContent=`DESTINO ${String(state.level+1).padStart(2,'0')} / ${LEVELS.length}`;
   $('level-name').textContent=LEVELS[state.level].name;
-  $('equipment-name').textContent=EQUIPMENT.find((gear)=>gear.id===state.equipment).name;
+  $('equipment-name').textContent=`${vehicleFor(state.vehicle).name} · ${EQUIPMENT.find((gear)=>gear.id===state.equipment).name}`;
   updateUI();
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
@@ -190,18 +200,20 @@ function action(doubleOrder=false) {
   beep(event.type);
   showBonus(event.bonus);
   for(const bonus of event.bonuses??[]) {showBonus(bonus);toast(`${bonus.label}: +${bonus.points} puntos`);}
-  if (event.type === 'pickup') toast(state.queuedParcel?'¡Pedido doble! Dos destinos sin volver a Miga.':`${event.parcel.name} para ${event.stop.customer}. ${LEVELS[state.level].express&&state.mode==='arcade'?'Carga asegurada. ¡Busca tu salida!':event.parcel.hint}`);
-  else if (event.type === 'delivered') toast(`¡Entregado! ${event.seconds?'+'+event.seconds+' segundos. ':''}${event.express?'¡Siguiente salida!':event.nextDelivery?'Sigue al segundo destino.':'Vuelve a Miga por el siguiente.'}`);
+  const service=serviceFor(state);
+  if (event.type === 'pickup') toast(state.queuedParcel?'¡Pedido doble! Dos destinos sin volver a Miga.':service.id==='passenger'?`${event.stop.customer} sube a bordo. ${event.parcel.hint}`:service.id==='moving'?`¡Muebles cargados! ${event.parcel.hint}`:`${event.parcel.name} para ${event.stop.customer}. ${event.parcel.hint}`);
+  else if (event.type === 'delivered') toast(`${service.delivered}. ${event.seconds?'+'+event.seconds+' segundos. ':''}${event.express?'¡Siguiente salida!':event.nextDelivery?'Sigue al segundo destino.':'Vuelve al punto de recogida por el siguiente servicio.'}`);
   else finishTurn();
   updateUI();
 }
 function finishTurn() {
     const result = resultFor(state);
     const arcade=state.mode==='arcade';
-    const previous=(arcade?profile.arcadeRecords:profile.records)[state.level];
+    const service=serviceFor(state);
+    const previous=recordsFor(profile,state.mode,state.vehicle)[state.level];
     profile=recordRun(profile,state);
     if(arcade&&isHighway(state)&&replay?.samples.length>=2&&(!previous||result.score>=previous.score)) {
-      profile.ghosts[state.level]=replay.samples;
+      saveGhost(profile,state,replay.samples);
     }
     persist();
     $('final-time').textContent = formatTime(state.elapsed);
@@ -213,10 +225,10 @@ function finishTurn() {
     $('finish-title').innerHTML=arcade?'¡Tiempo fuera!<br /><em>¿Otra vuelta?</em>':'Buen trabajo,<br /><em>pequeño.</em>';
     $('medal-stamp').className=`finish-stamp ${result.medal}`;
     $('medal-label').textContent=`${LEVELS[state.level].city} · ${result.medal==='none'?'TURNO TERMINADO':'MEDALLA DE '+MEDALS[result.medal].toUpperCase()}`;
-    $('unlock-message').textContent=arcade?`${state.delivered} entregas · ${state.timeEarned} segundos extra ganados.${state.delivered<3?' Completa 3 entregas en un turno para abrir mejoras del taller.':''}`:state.level<LEVELS.length-1
+    $('unlock-message').textContent=arcade?`${state.delivered} ${state.delivered===1?service.unit:service.plural} · ${state.timeEarned} segundos extra ganados.${state.delivered<3?' Completa 3 servicios en un turno para abrir mejoras del taller.':''}`:state.level<LEVELS.length-1
       ? `${LEVELS[state.level+1].name} te espera. ${state.level===0?'Motor sport y batería XL disponibles en el taller.':state.level===1?'Suspensión pro disponible en el taller.':'¡Sigue encadenando entregas!'}`
       : 'De Gran Vía a las auroras de Islandia. ¡El mundo entero conoce a Roco!';
-    $('record-message').textContent=!previous||result.score>previous.score?'¡Nuevo récord de puntos en este modo!':`Tu récord: ${previous.score.toLocaleString('es-ES')} puntos${arcade?' · '+previous.delivered+' entregas':' · mejor tiempo '+formatTime(profile.records[state.level].time)}`;
+    $('record-message').textContent=!previous||result.score>previous.score?`¡Nuevo récord con ${vehicleFor(state.vehicle).name}!`:`Tu récord: ${previous.score.toLocaleString('es-ES')} puntos${arcade?' · '+previous.delivered+' '+(previous.delivered===1?service.unit:service.plural):' · mejor tiempo '+formatTime(recordsFor(profile,state.mode,state.vehicle)[state.level].time)}`;
     $('save-notice').textContent=storageError||'Tu récord y tu medalla se han guardado en este navegador.';
     $('next-level').classList.toggle('hidden',state.level===LEVELS.length-1);
     $('finish').classList.remove('hidden');
@@ -228,17 +240,20 @@ function finishTurn() {
 }
 function updateUI() {
   const parcel = orderFor(state);
+  const service=serviceFor(state);
   const stop = parcel.stop;
   const pickup = state.stage === 'pickup';
   const distance = Math.round(distanceToTarget(state));
   ui.delivered.textContent = state.delivered;
+  $('run-service-label').textContent=service.plural.toUpperCase();
+  $('final-deliveries').previousElementSibling.textContent=service.plural.toUpperCase();
   const arcade=state.mode==='arcade',express=isHighway(state);
   ui.timer.textContent = formatTime(arcade?Math.ceil(state.timeLeft):state.elapsed);
   ui.timer.classList.toggle('urgent',arcade&&state.timeLeft<=15);
   $('timer-label').textContent=arcade?'TIEMPO RESTANTE':'TU TIEMPO';
   $('delivery-total').classList.toggle('hidden',arcade);
-  ui['task-label'].textContent = express?'SIGUIENTE SALIDA':pickup ? 'RECOGIDA EN CAFETERÍA' : `ENTREGA ${state.delivered + 1}${arcade?state.queuedParcel?' · DOBLE':'':' DE 3'}`;
-  ui['task-title'].textContent = pickup ? 'Pasa por Miga' : stop.name;
+  ui['task-label'].textContent = express?'SIGUIENTE SALIDA':pickup ? service.pickup.toUpperCase() : `${service.unit.toUpperCase()} ${state.delivered + 1}${arcade?state.queuedParcel?' · DOBLE':'':' DE 3'}`;
+  ui['task-title'].textContent = pickup ? service.pickup : stop.name;
   ui['task-description'].textContent = pickup ? `Próximo: ${parcel.name.toLowerCase()} para ${stop.customer}.` : `${parcel.name} para ${stop.customer} · ${Math.floor(state.parcelElapsed)} s en ruta`;
   $('task-icon').textContent=pickup?'↗':parcel.icon;
   ui.distance.textContent = `${distance} m`;
@@ -246,7 +261,7 @@ function updateUI() {
   ui.progress.style.background = state.condition < 40 ? '#ee997f' : '#b7ee79';
   ui['cargo-label'].textContent = pickup ? 'SIN CARGA' : parcel.metric;
   ui['cargo-value'].textContent = pickup ? 'Listo para rodar' : `${Math.round(state.condition)}%`;
-  $('parcel-hint').textContent=express?'W: acelera · A/D: carril · Shift: turbo. Entra en la salida: entrega automática. Si la pasas, sigue a la próxima.':pickup&&arcade?'F: un pedido · G: dos pedidos. Dos destinos sin volver a Miga.':pickup?'Círculos verdes = superturbo. Rampas verdes = atajos.':parcel.hint;
+  $('parcel-hint').textContent=express?`W: acelera · A/D: carril · Shift: turbo. Servicio automático en la salida. ${service.id==='parcel'?'Carga asegurada.':parcel.hint}`:pickup&&arcade&&service.id==='parcel'?'F: un pedido · G: dos pedidos. Dos destinos sin volver a Miga.':pickup?`F: ${service.action.toLowerCase()}. Sigue el marcador hasta el destino.`:parcel.hint;
   ui['battery-value'].textContent = `${Math.round(state.battery)}/${state.capacity}`;
   ui.battery.style.width = `${state.battery/state.capacity*100}%`;
   $('turbo-label').textContent=state.boostTimer>0?`SUPER ${state.boostTimer.toFixed(1)}s`:'TURBO';
@@ -255,7 +270,7 @@ function updateUI() {
   $('combo-pill').textContent=`×${state.combo}`;
   $('combo-fill').style.width=`${state.comboTimer*10}%`;
   const remaining=Math.max(0,Math.ceil(state.deliveryBudget-state.parcelElapsed));
-  $('rush-clock').textContent=pickup?'BUSCA TU PEDIDO':remaining?`PROPINA · ${remaining}s`:'SIN BONO DE TIEMPO';
+  $('rush-clock').textContent=pickup?service.action.toUpperCase():remaining?`PROPINA · ${remaining}s`:'SIN BONO DE TIEMPO';
   $('rush-clock').classList.toggle('urgent',!pickup&&remaining<10);
   ui.speed.innerHTML = `${Math.round(Math.hypot(state.vx, state.vz) * 3.6)} <small>km/h</small>`;
   $('turn-goals').classList.toggle('hidden',!arcade);
@@ -269,9 +284,9 @@ function updateUI() {
   }
   const near = canInteract(state);
   ui.interaction.classList.toggle('hidden', !near);
-  $('double-order').classList.toggle('hidden',!near||!pickup||!arcade);
-  ui['interaction-text'].textContent = pickup ? 'Recoger pedido' : `Entregar a ${stop.customer}`;
-  ui['target-tag-label'].textContent = express?`SALIDA ${state.highwayExit+1}`:pickup ? 'MIGA · RECOGIDA' : stop.customer.toUpperCase();
+  $('double-order').classList.toggle('hidden',!near||!pickup||!arcade||service.id!=='parcel');
+  ui['interaction-text'].textContent = pickup ? service.action : service.id==='passenger'?`Dejar a ${stop.customer}`:service.id==='moving'?'Descargar muebles':`Entregar a ${stop.customer}`;
+  ui['target-tag-label'].textContent = express?`SALIDA ${state.highwayExit+1}`:pickup ? service.pickup.toUpperCase() : stop.customer.toUpperCase();
   ui['target-tag-distance'].textContent = `${distance} m`;
   $('touch-interact').style.background = near ? '#d5fa76' : '';
   $('touch-interact').style.color=near?'#18221b':'';
@@ -421,7 +436,7 @@ function frame(timestamp) {
       event.bonuses.push(...next.bonuses);
     }
     jumpRequested = false;
-    if (event.hit) { beep('hit'); toast(event.actor?'¡Permiso, vecino! Comparte la acera.':state.stage === 'delivery' ? '¡Uy! Cuidado con el pedido. Usa las rampas para atajar.' : '¡Ese camino está ocupado! Busca un hueco.'); }
+    if (event.hit) { beep('hit'); toast(event.actor?'¡Permiso, vecino! Comparte la acera.':state.stage === 'delivery' ? `¡Uy! ${orderFor(state).hint}` : '¡Ese camino está ocupado! Busca un hueco.'); }
     if (event.hopped) beep('hop');
     if (event.pad) {beep('boost');toast('¡SUPERTURBO! 2,4 segundos de velocidad extra y batería recargada.');}
     if (event.ramp) {beep('hop');toast('¡Por el aire! Un atajo con estilo.');}
@@ -435,11 +450,12 @@ function frame(timestamp) {
   const animationTime=['intro','menu'].includes(state.phase)?time:state.elapsed;
   const screen = world.animate(animationTime, state.phase === 'paused' ? 0 : dt, state, targetFor(state));
   const ghostActive=isHighway(state)&&state.mode==='arcade'&&['playing','paused'].includes(state.phase);
-  const ghost=ghostActive?replayAt(profile.ghosts[state.level],state.elapsed):null;
-  world.showGhost(ghost);
+  const trace=ghostFor(profile,state.level,state.vehicle);
+  const ghost=ghostActive?replayAt(trace,state.elapsed):null;
+  world.showGhost(ghost,state.vehicle);
   $('ghost-status').classList.toggle('hidden',!ghostActive);
   $('ghost-status').textContent=ghost?`TU RÉCORD · ${ghost.z>=state.z?'VAS DELANTE':'TE LLEVA'} ${Math.round(Math.abs(ghost.z-state.z))} m`
-    :profile.ghosts[state.level]?'Fantasma: turno récord finalizado':'Marca tu récord para activar el fantasma';
+    :trace?'Fantasma: turno récord finalizado':'Marca tu récord con este vehículo para activar el fantasma';
   world.renderer.render(world.scene, world.camera);
   if (!['intro','menu'].includes(state.phase)) {
     updateUI();
@@ -487,6 +503,14 @@ $('equipment-list').addEventListener('click',(event)=>{
   persist();
   renderGarage();
 });
+$('vehicle-list').addEventListener('click',(event)=>{
+  const button=event.target.closest('[data-vehicle]');
+  if(!button)return;
+  profile.vehicle=button.dataset.vehicle;
+  persist();
+  renderGarage();
+  $('vehicle-list').querySelector(`[data-vehicle="${profile.vehicle}"]`).focus({preventScroll:true});
+});
 $('again').addEventListener('click', start);
 $('restart').addEventListener('click', start);
 $('resume').addEventListener('click', pause);
@@ -524,7 +548,7 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'Space' && !event.repeat) jumpRequested = true;
   if (event.repeat) return;
   if (event.code === 'KeyF') action();
-  if (event.code === 'KeyG'&&state.stage==='pickup') action(true);
+  if (event.code === 'KeyG'&&state.stage==='pickup'&&serviceFor(state).id==='parcel') action(true);
   if (event.code === 'KeyR') { resetPosition(state); toast('De vuelta al camino. ¡Seguimos!'); }
 });
 window.addEventListener('keyup', (event) => { keys.delete(event.code); });

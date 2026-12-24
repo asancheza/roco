@@ -11,7 +11,8 @@
     "test": "node --test test/*.test.js",
     "smoke": "node test/browser-smoke.mjs",
     "smoke:arcade": "node test/arcade-smoke.mjs",
-    "smoke:world": "node test/world-smoke.mjs"
+    "smoke:world": "node test/world-smoke.mjs",
+    "smoke:fleet": "node test/fleet-smoke.mjs"
   },
   "dependencies": {
     "three": "^0.180.0"

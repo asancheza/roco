@@ -5,6 +5,8 @@ import { DEPOT, STOPS, depotFor, orderFor, stopForIndex } from './game.js';
 import { LEVELS, RAMPS, BOOST_PADS, actorsAt } from './levels.js';
 import {createHighway} from './highway-world.js';
 import {isHighway,highwayHeight} from './highway.js';
+import {vehicleFor,serviceFor} from './fleet.js';
+import {createVehicleModel} from './fleet-world.js';
 
 const palette = {
   cream: 0xf6eedb, peach: 0xe7ab87, salmon: 0xd88e78, blue: 0x8dbdc7,
@@ -291,6 +293,7 @@ export function createWorld(canvas) {
   });
 
   const robot = new THREE.Group();
+  robot.name='vehicle-roco';
   scene.add(robot);
   const body = new THREE.Group();
   robot.add(body);
@@ -346,6 +349,15 @@ export function createWorld(canvas) {
   });
   const headlight = box(0.68, 0.09, 0.07, 0xffe6a3, 0, 0.63, 1.01, 0.025, body);
   headlight.material = new THREE.MeshBasicMaterial({ color: 0xffecc0 });
+  const models=new Map([['roco',{group:robot,body,wheels:wheels.map((wheel)=>({wheel,radius:.34}))}]]);
+  function modelFor(id) {
+    if(!models.has(id)) {
+      const model=createVehicleModel(id,{box,cylinder,sphere,mesh});
+      scene.add(model.group);
+      models.set(id,model);
+    }
+    return models.get(id);
+  }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), new THREE.MeshBasicMaterial({ color: 0x42594e, transparent: true, opacity: 0.14, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.16;
@@ -717,6 +729,8 @@ export function createWorld(canvas) {
     scene.add(model.group);
     return model;
   });
+  const waitingPassenger=person(0xcea1b6);
+  scene.add(waitingPassenger.group);
   const dust=Array.from({length:18},()=>{
     const object=sphere(0.12,0xd9ccb0,0,-10,0,scene);
     object.material=new THREE.MeshBasicMaterial({color:0xd9ccb0,transparent:true,opacity:0.4,depthWrite:false});
@@ -807,14 +821,18 @@ export function createWorld(canvas) {
       sun.position.set(state.x-30,55,state.z+30);
       sun.target.position.set(state.x,0,state.z-70);
     }
-    robot.position.set(state.x, state.y + 0.15, state.z);
-    robot.rotation.y = state.heading;
+    const model=modelFor(state.vehicle),vehicle=vehicleFor(state.vehicle);
+    for(const [id,item] of models)item.group.visible=id===state.vehicle;
+    model.group.position.set(state.x, state.y + 0.15, state.z);
+    model.group.rotation.y = state.heading;
     const speed = Math.hypot(state.vx, state.vz);
-    body.rotation.z = -state.turn * Math.min(speed/35,0.2) + Math.sin(time * 15) * Math.min(speed / 300, 0.028);
+    const lean=['bike','moto'].includes(state.vehicle) ? .28 : state.vehicle==='roco' ? .2 : .13;
+    model.body.rotation.z = -state.turn * Math.min(speed/35,lean) + Math.sin(time * 15) * Math.min(speed / 300, 0.028);
     const floor=isHighway(state)?highwayHeight(state.z,state.level):0;
-    body.rotation.x = Math.max(-0.09,Math.min(0.09,-state.acceleration*0.006)) + (state.y-floor>0.1?-0.06:0);
-    body.position.y = -state.suspension + Math.sin(time * 16) * Math.min(speed / 140, 0.05);
-    wheels.forEach((wheel) => { wheel.rotation.x += speed * dt / 0.34; });
+    model.body.rotation.x = Math.max(-0.09,Math.min(0.09,-state.acceleration*0.006)) + (state.y-floor>0.1?-0.06:0);
+    model.body.position.y = -state.suspension + Math.sin(time * 16) * Math.min(speed / 140, 0.05);
+    model.wheels.forEach(({wheel,radius}) => { wheel.rotation.x += speed * dt / radius; });
+    model.animate?.(state,time);
     const blink = Math.sin(time * 1.15) > 0.996;
     eyes.forEach((eye,i) => {
       eye.scale.y = blink ? 0.12 : state.surprised>0 ? 1.5 : state.happy>0 ? 0.5 : 1;
@@ -831,7 +849,7 @@ export function createWorld(canvas) {
     cargoSigns.forEach(({type,sign})=>{sign.visible=type===parcel.type;});
     shell.material.color.setHex(state.equipment==='sport'?0xeac09b:state.equipment==='battery'?0xb3cfda:state.equipment==='suspension'?0xc5b6d7:0xd7e9ae);
     shadow.position.set(state.x, floor+0.16, state.z);
-    shadow.scale.setScalar(1 + (state.y-floor) * 0.14);
+    shadow.scale.setScalar(vehicle.radius/.72*(1 + (state.y-floor) * 0.14));
     shadow.material.opacity = Math.max(0.04, 0.14 - (state.y-floor) * 0.04);
     [depotMarker, ...stopMarkers].forEach((item, index) => {
       if(isHighway(state)) {
@@ -885,6 +903,11 @@ export function createWorld(canvas) {
       model.group.rotation.y=Math.atan2(state.x-model.group.position.x,state.z-model.group.position.z);
       model.group.userData.arm.rotation.z=-2.4+Math.sin(time*9)*0.3;
     });
+    const service=serviceFor(state);
+    waitingPassenger.group.visible=service.id==='passenger'&&(state.stage==='pickup'||isHighway(state))&&state.phase!=='finished';
+    waitingPassenger.group.position.set(activeTarget.x+2,isHighway(state)?highwayHeight(activeTarget.z,state.level)+.15:.15,activeTarget.z);
+    waitingPassenger.group.rotation.y=Math.atan2(state.x-waitingPassenger.group.position.x,state.z-waitingPassenger.group.position.z);
+    waitingPassenger.group.userData.arm.rotation.z=-2.3+Math.sin(time*5)*.2;
     dustClock+=dt;
     if(state.phase==='playing' && speed>3 && state.y-floor<0.2 && dustClock>0.045) {
       dustClock=0;
@@ -927,14 +950,16 @@ export function createWorld(canvas) {
     });
     return new THREE.Vector3(activeTarget.x, 4.5+(isHighway(state)?highwayHeight(activeTarget.z,state.level):0), activeTarget.z).project(camera);
   }
-  let ghost;
-  function showGhost(pose) {
+  let ghost,ghostVehicle;
+  const ghostMaterial=new THREE.MeshBasicMaterial({color:0x9fe5f5,transparent:true,opacity:.25,depthWrite:false});
+  function showGhost(pose,vehicle='roco') {
     if(!pose) {if(ghost)ghost.visible=false;return;}
-    if(!ghost) {
-      ghost=robot.clone(true);
-      const mat=new THREE.MeshBasicMaterial({color:0x9fe5f5,transparent:true,opacity:.25,depthWrite:false});
+    if(!ghost||ghostVehicle!==vehicle) {
+      ghost?.removeFromParent();
+      ghostVehicle=vehicle;
+      ghost=modelFor(vehicle).group.clone(true);
       ghost.traverse((object)=>{
-        if(object.isMesh) {object.material=mat;object.castShadow=false;object.receiveShadow=false;}
+        if(object.isMesh) {object.material=ghostMaterial;object.castShadow=false;object.receiveShadow=false;}
       });
       scene.add(ghost);
     }
