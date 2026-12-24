@@ -3,7 +3,7 @@ import { resultFor } from './game.js';
 import {VEHICLES} from './fleet.js';
 
 export const PROFILE_KEY = 'roco-progress-v1';
-export const MEDALS = { none: 'Sin medalla', bronze: 'Bronce', silver: 'Plata', gold: 'Oro' };
+export const MEDALS = { none: 'No medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 const ranks = ['none', 'bronze', 'silver', 'gold'];
 export function emptyProfile() {
   return { version: 1, unlocked: 0, equipment: 'balanced', vehicle:'roco',fleet:{},...emptyBank() };
@@ -46,7 +46,7 @@ export function readProfile(storage) {
     || profile.records.some((r)=>!validRecord(r))
     || profile.arcadeRecords!==undefined&&(!Array.isArray(profile.arcadeRecords)||![6,LEVELS.length].includes(profile.arcadeRecords.length)||profile.arcadeRecords.some((r)=>!validRecord(r,true)))
     || profile.ghosts!==undefined&&(!Array.isArray(profile.ghosts)||profile.ghosts.length!==LEVELS.length||profile.ghosts.some((trace)=>!validGhost(trace))))
-    throw new Error('El progreso guardado no tiene un formato válido.');
+    throw new Error('Saved progress has an invalid format.');
   while(profile.records.length<LEVELS.length) profile.records.push(null);
   profile.arcadeRecords??=Array(LEVELS.length).fill(null);
   while(profile.arcadeRecords.length<LEVELS.length)profile.arcadeRecords.push(null);
@@ -60,7 +60,7 @@ export function writeProfile(storage, profile) {
 }
 export function recordRun(profile, state) {
   const arcade=state.mode==='arcade';
-  if (state.phase !== 'finished' || (arcade?state.timeLeft!==0:state.delivered !== 3)) throw new Error('El turno no ha terminado.');
+  if (state.phase !== 'finished' || (arcade?state.timeLeft!==0:state.delivered !== 3)) throw new Error('The shift has not finished.');
   const result = resultFor(state);
   const key=arcade?'arcadeRecords':'records';
   const vehicle=state.vehicle??'roco';

@@ -15,7 +15,7 @@ try {
   profile = readProfile(localStorage);
 } catch (error) {
   console.error('Roco progress could not be loaded:', error);
-  storageError = 'No se pudo leer el progreso. Puedes jugar, pero tus récords anteriores no se han cargado.';
+  storageError = 'Progress could not be loaded. You can play, but your previous records are unavailable.';
   $('storage-notice').textContent = storageError;
   $('storage-notice').classList.remove('hidden');
 }
@@ -52,7 +52,7 @@ const ui = Object.fromEntries(['delivered', 'timer', 'task-label', 'distance', '
 function showError(error) {
   console.error('Roco could not run:', error);
   $('loading').classList.add('hidden');
-  $('error-text').textContent = `La demo necesita un navegador con WebGL 2 y aceleración gráfica. ${error instanceof Error ? error.message : String(error)}`;
+  $('error-text').textContent = `Roco needs a browser with WebGL 2 and hardware acceleration. ${error instanceof Error ? error.message : String(error)}`;
   $('error').classList.remove('hidden');
 }
 function toast(message) {
@@ -62,7 +62,7 @@ function toast(message) {
 }
 function showBonus(bonus) {
   if(!bonus) return;
-  $('bonus-pop').textContent=`${bonus.label} +${bonus.points.toLocaleString('es-ES')} · ×${bonus.combo}`;
+  $('bonus-pop').textContent=`${bonus.label} +${bonus.points.toLocaleString('en-US')} · ×${bonus.combo}`;
   $('bonus-pop').classList.add('visible');
   bonusUntil=performance.now()+1800;
 }
@@ -90,7 +90,7 @@ function persist() {
     $('storage-notice').classList.add('hidden');
   } catch (error) {
     console.error('Roco progress could not be saved:',error);
-    storageError = 'No se ha podido guardar. El progreso solo durará mientras esta página siga abierta.';
+    storageError = 'Progress could not be saved. It will only last while this page stays open.';
     $('storage-notice').textContent=storageError;
     $('storage-notice').classList.remove('hidden');
   }
@@ -99,29 +99,29 @@ function renderGarage() {
   const service=serviceFor({vehicle:profile.vehicle});
   $('level-list').innerHTML=LEVELS.map((level,i)=>{
     const record=recordsFor(profile,selectedMode,profile.vehicle)[i];
-    const recordText=record?`${MEDALS[record.medal]} · ${selectedMode==='arcade'?record.delivered+' '+(record.delivered===1?service.unit:service.plural):formatTime(record.time)}<br>${record.score.toLocaleString('es-ES')} puntos`:'Tu primera vuelta te espera';
+    const recordText=record?`${MEDALS[record.medal]} · ${selectedMode==='arcade'?record.delivered+' '+(record.delivered===1?service.unit:service.plural):formatTime(record.time)}<br>${record.score.toLocaleString('en-US')} points`:'Your first run is waiting';
     const highway=isHighway({level:i,mode:selectedMode});
     const hidden=cityFilter==='highway'&&!highway||cityFilter==='city'&&highway;
-    return `<button class="level-card${hidden?' hidden':''}" data-level="${i}" aria-pressed="${i===selectedLevel}" data-theme="${level.theme}"><span class="city-art" aria-hidden="true">${['☀','▥','≋','◇','♧','◒','▤','⌁','≋','◠','▥','✧'][i]}</span><span class="route-number">${String(i+1).padStart(2,'0')} · ${highway?'EXPRESS':'CITY'}</span><strong>${level.name}</strong><span class="route-subtitle">${highway?'Carretera continua · ':''}${level.subtitle}</span><span class="route-record">${recordText}</span></button>`;
+    return `<button class="level-card${hidden?' hidden':''}" data-level="${i}" aria-pressed="${i===selectedLevel}" data-theme="${level.theme}"><span class="city-art" aria-hidden="true">${['☀','▥','≋','◇','♧','◒','▤','⌁','≋','◠','▥','✧'][i]}</span><span class="route-number">${String(i+1).padStart(2,'0')} · ${highway?'EXPRESS':'CITY'}</span><strong>${level.name}</strong><span class="route-subtitle">${highway?'Open-ended highway · ':''}${level.subtitle}</span><span class="route-record">${recordText}</span></button>`;
   }).join('');
   $('vehicle-list').innerHTML=VEHICLES.map((vehicle)=>`<button class="vehicle-card" data-vehicle="${vehicle.id}" aria-pressed="${vehicle.id===profile.vehicle}"><img src="../images/vehicle-${vehicle.id}.png" width="720" height="440" alt="" /><strong>${vehicle.name}</strong><span>${serviceFor({vehicle:vehicle.id}).name}</span></button>`).join('');
   const vehicle=vehicleFor(profile.vehicle);
-  $('vehicle-summary').textContent=`${vehicle.description} Velocidad ${Math.round(vehicle.speed*100)}% · Agilidad ${Math.round(vehicle.handling*100)}% · Daño por golpe ${Math.round(vehicle.protection*100)}%. Referencia: Roco = 100%. Récords propios por vehículo y modo.`;
-  $('route-mode-description').textContent=`Sin cuenta atrás. Tres ${service.plural} a tu ritmo.`;
-  $('arcade-mode-description').textContent=`Cada ${service.unit} suma tiempo. Rachas, objetivos y tu fantasma récord en autopistas.`;
-  $('start-run').innerHTML=`${service.id==='passenger'?'Vamos a llevar pasajeros':service.id==='moving'?'Empezar la mudanza':'Vamos a repartir'} <span>↗</span>`;
+  $('vehicle-summary').textContent=`${vehicle.description} Speed ${Math.round(vehicle.speed*100)}% · Agility ${Math.round(vehicle.handling*100)}% · Impact damage ${Math.round(vehicle.protection*100)}%. Baseline: Roco = 100%. Separate records for each vehicle and mode.`;
+  $('route-mode-description').textContent=`No countdown. Three ${service.plural} at your own pace.`;
+  $('arcade-mode-description').textContent=`Every ${service.unit} adds time. Streaks, goals and your personal-best ghost on highways.`;
+  $('start-run').innerHTML=`${service.id==='passenger'?'Pick up passengers':service.id==='moving'?'Start moving':"Let's deliver"} <span>↗</span>`;
   $('equipment-list').innerHTML=EQUIPMENT.map((gear)=>{
     const locked=gear.unlock>profile.unlocked;
-    return `<button class="equipment-card" data-gear="${gear.id}" aria-pressed="${gear.id===profile.equipment}" ${locked?'disabled':''}><strong>${gear.name}${locked?' · bloqueado':''}</strong><span>${locked?`Completa ${LEVELS[gear.unlock-1].name} para desbloquearlo.`:gear.description}</span></button>`;
+    return `<button class="equipment-card" data-gear="${gear.id}" aria-pressed="${gear.id===profile.equipment}" ${locked?'disabled':''}><strong>${gear.name}${locked?' · locked':''}</strong><span>${locked?`Complete ${LEVELS[gear.unlock-1].name} to unlock.`:gear.description}</span></button>`;
   }).join('');
   const level=LEVELS[selectedLevel];
   $('level-goal').textContent=isHighway({level:selectedLevel,mode:selectedMode})
-    ?`${highwayRoute(selectedLevel).name}: W acelera, A/D cambia de carril. ${service.id==='parcel'?'Entregas automáticas':service.id==='passenger'?'Deja y recoge pasajeros automáticamente':'Descarga y carga muebles automáticamente'} en cada salida. ${selectedMode==='arcade'?'Turbo + carretera limpia = Speed Flow.':`Tres ${service.plural} sin cuenta atrás.`}`
+    ?`${highwayRoute(selectedLevel).name}: W accelerates, A/D changes lanes. ${service.id==='parcel'?'Deliver orders':service.id==='passenger'?'Drop off and pick up passengers':'Unload and load furniture'} automatically at each exit. ${selectedMode==='arcade'?'Turbo + clean driving = Speed Flow.':`Three ${service.plural}, no countdown.`}`
     :selectedMode==='arcade'
-    ?`Empiezas con 90 s. Cada ${service.unit} suma 10–25 s. ${service.id==='parcel'?'F recoge uno; G acepta dos.':`F: ${service.action.toLowerCase()} / completar servicio.`} Oro: 6 ${service.plural} y 85% de cuidado.`
-    :`Ruta sin reloj: tres ${service.plural}. Oro: menos de ${formatTime(level.gold)} y 85% de cuidado.`;
+    ?`Start with 90 s. Each ${service.unit} adds 10–25 s. ${service.id==='parcel'?'F picks up one order; G accepts two.':`F: ${service.action.toLowerCase()} / complete job.`} Gold: 6 ${service.plural} and 85% care.`
+    :`No countdown: three ${service.plural}. Gold: under ${formatTime(level.gold)} with 85% care.`;
   for(const button of document.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed',String(button.dataset.mode===selectedMode));
-  $('garage-save-note').textContent=storageError||'Récords y medallas guardados solo en este navegador.';
+  $('garage-save-note').textContent=storageError||'Records and medals are saved only in this browser.';
   $('city-name').textContent=level.city;
   $('city-time').textContent=level.time;
   const phase=state.phase;
@@ -175,7 +175,7 @@ function start() {
   toast(`${LEVELS[state.level].name}: ${LEVELS[state.level].subtitle}`);
   $('city-name').textContent=LEVELS[state.level].city;
   $('city-time').textContent=LEVELS[state.level].time;
-  $('level-number').textContent=`DESTINO ${String(state.level+1).padStart(2,'0')} / ${LEVELS.length}`;
+  $('level-number').textContent=`DESTINATION ${String(state.level+1).padStart(2,'0')} / ${LEVELS.length}`;
   $('level-name').textContent=LEVELS[state.level].name;
   $('equipment-name').textContent=`${vehicleFor(state.vehicle).name} · ${EQUIPMENT.find((gear)=>gear.id===state.equipment).name}`;
   updateUI();
@@ -186,7 +186,7 @@ function pause() {
   const paused = state.phase === 'playing';
   state.phase = paused ? 'paused' : 'playing';
   $('pause-panel').classList.toggle('hidden', !paused);
-  $('pause').setAttribute('aria-label', paused ? 'Reanudar partida' : 'Pausar partida');
+  $('pause').setAttribute('aria-label', paused ? 'Resume game' : 'Pause game');
   keys.clear();
   jumpRequested = false;
   dragging = null;
@@ -199,10 +199,10 @@ function action(doubleOrder=false) {
   world.celebrate(state.x, state.z);
   beep(event.type);
   showBonus(event.bonus);
-  for(const bonus of event.bonuses??[]) {showBonus(bonus);toast(`${bonus.label}: +${bonus.points} puntos`);}
+  for(const bonus of event.bonuses??[]) {showBonus(bonus);toast(`${bonus.label}: +${bonus.points} points`);}
   const service=serviceFor(state);
-  if (event.type === 'pickup') toast(state.queuedParcel?'¡Pedido doble! Dos destinos sin volver a Miga.':service.id==='passenger'?`${event.stop.customer} sube a bordo. ${event.parcel.hint}`:service.id==='moving'?`¡Muebles cargados! ${event.parcel.hint}`:`${event.parcel.name} para ${event.stop.customer}. ${event.parcel.hint}`);
-  else if (event.type === 'delivered') toast(`${service.delivered}. ${event.seconds?'+'+event.seconds+' segundos. ':''}${event.express?'¡Siguiente salida!':event.nextDelivery?'Sigue al segundo destino.':'Vuelve al punto de recogida por el siguiente servicio.'}`);
+  if (event.type === 'pickup') toast(state.queuedParcel?'Double order! Two stops without returning to Miga.':service.id==='passenger'?`${event.stop.customer} is on board. ${event.parcel.hint}`:service.id==='moving'?`Furniture loaded! ${event.parcel.hint}`:`${event.parcel.name} for ${event.stop.customer}. ${event.parcel.hint}`);
+  else if (event.type === 'delivered') toast(`${service.delivered}. ${event.seconds?'+'+event.seconds+' seconds. ':''}${event.express?'Next exit!':event.nextDelivery?'Head to the second stop.':'Return to the pickup point for your next job.'}`);
   else finishTurn();
   updateUI();
 }
@@ -218,18 +218,18 @@ function finishTurn() {
     persist();
     $('final-time').textContent = formatTime(state.elapsed);
     $('final-condition').textContent = `${result.average}%`;
-    $('final-score').textContent = result.score.toLocaleString('es-ES');
+    $('final-score').textContent = result.score.toLocaleString('en-US');
     $('final-deliveries').textContent=state.delivered;
     $('final-time-earned').textContent=`+${state.timeEarned}s`;
     $('arcade-result').classList.toggle('hidden',!arcade);
-    $('finish-title').innerHTML=arcade?'¡Tiempo fuera!<br /><em>¿Otra vuelta?</em>':'Buen trabajo,<br /><em>pequeño.</em>';
+    $('finish-title').innerHTML=arcade?'Time up!<br /><em>One more run?</em>':'Great work,<br /><em>little one.</em>';
     $('medal-stamp').className=`finish-stamp ${result.medal}`;
-    $('medal-label').textContent=`${LEVELS[state.level].city} · ${result.medal==='none'?'TURNO TERMINADO':'MEDALLA DE '+MEDALS[result.medal].toUpperCase()}`;
-    $('unlock-message').textContent=arcade?`${state.delivered} ${state.delivered===1?service.unit:service.plural} · ${state.timeEarned} segundos extra ganados.${state.delivered<3?' Completa 3 servicios en un turno para abrir mejoras del taller.':''}`:state.level<LEVELS.length-1
-      ? `${LEVELS[state.level+1].name} te espera. ${state.level===0?'Motor sport y batería XL disponibles en el taller.':state.level===1?'Suspensión pro disponible en el taller.':'¡Sigue encadenando entregas!'}`
-      : 'De Gran Vía a las auroras de Islandia. ¡El mundo entero conoce a Roco!';
-    $('record-message').textContent=!previous||result.score>previous.score?`¡Nuevo récord con ${vehicleFor(state.vehicle).name}!`:`Tu récord: ${previous.score.toLocaleString('es-ES')} puntos${arcade?' · '+previous.delivered+' '+(previous.delivered===1?service.unit:service.plural):' · mejor tiempo '+formatTime(recordsFor(profile,state.mode,state.vehicle)[state.level].time)}`;
-    $('save-notice').textContent=storageError||'Tu récord y tu medalla se han guardado en este navegador.';
+    $('medal-label').textContent=`${LEVELS[state.level].city} · ${result.medal==='none'?'SHIFT COMPLETE':MEDALS[result.medal].toUpperCase()+' MEDAL'}`;
+    $('unlock-message').textContent=arcade?`${state.delivered} ${state.delivered===1?service.unit:service.plural} · ${state.timeEarned} bonus seconds earned.${state.delivered<3?' Complete 3 jobs in one shift to unlock garage upgrades.':''}`:state.level<LEVELS.length-1
+      ? `${LEVELS[state.level+1].name} is waiting. ${state.level===0?'Sport motor and XL battery are now available in the garage.':state.level===1?'Pro suspension is now available in the garage.':'Keep the streak going!'}`
+      : 'From Gran Vía to the northern lights. The whole world knows Roco!';
+    $('record-message').textContent=!previous||result.score>previous.score?`New record with ${vehicleFor(state.vehicle).name}!`:`Your record: ${previous.score.toLocaleString('en-US')} points${arcade?' · '+previous.delivered+' '+(previous.delivered===1?service.unit:service.plural):' · best time '+formatTime(recordsFor(profile,state.mode,state.vehicle)[state.level].time)}`;
+    $('save-notice').textContent=storageError||'Your record and medal have been saved in this browser.';
     $('next-level').classList.toggle('hidden',state.level===LEVELS.length-1);
     $('finish').classList.remove('hidden');
     (state.level<LEVELS.length-1?$('next-level'):$('again')).focus();
@@ -250,43 +250,43 @@ function updateUI() {
   const arcade=state.mode==='arcade',express=isHighway(state);
   ui.timer.textContent = formatTime(arcade?Math.ceil(state.timeLeft):state.elapsed);
   ui.timer.classList.toggle('urgent',arcade&&state.timeLeft<=15);
-  $('timer-label').textContent=arcade?'TIEMPO RESTANTE':'TU TIEMPO';
+  $('timer-label').textContent=arcade?'TIME LEFT':'YOUR TIME';
   $('delivery-total').classList.toggle('hidden',arcade);
-  ui['task-label'].textContent = express?'SIGUIENTE SALIDA':pickup ? service.pickup.toUpperCase() : `${service.unit.toUpperCase()} ${state.delivered + 1}${arcade?state.queuedParcel?' · DOBLE':'':' DE 3'}`;
+  ui['task-label'].textContent = express?'NEXT EXIT':pickup ? service.pickup.toUpperCase() : `${service.unit.toUpperCase()} ${state.delivered + 1}${arcade?state.queuedParcel?' · DOUBLE':'':' OF 3'}`;
   ui['task-title'].textContent = pickup ? service.pickup : stop.name;
-  ui['task-description'].textContent = pickup ? `Próximo: ${parcel.name.toLowerCase()} para ${stop.customer}.` : `${parcel.name} para ${stop.customer} · ${Math.floor(state.parcelElapsed)} s en ruta`;
+  ui['task-description'].textContent = pickup ? `Next: ${parcel.name.toLowerCase()} for ${stop.customer}.` : `${parcel.name} for ${stop.customer} · ${Math.floor(state.parcelElapsed)} s on the road`;
   $('task-icon').textContent=pickup?'↗':parcel.icon;
   ui.distance.textContent = `${distance} m`;
   ui.progress.style.width = `${pickup ? 0 : state.condition}%`;
   ui.progress.style.background = state.condition < 40 ? '#ee997f' : '#b7ee79';
-  ui['cargo-label'].textContent = pickup ? 'SIN CARGA' : parcel.metric;
-  ui['cargo-value'].textContent = pickup ? 'Listo para rodar' : `${Math.round(state.condition)}%`;
-  $('parcel-hint').textContent=express?`W: acelera · A/D: carril · Shift: turbo. Servicio automático en la salida. ${service.id==='parcel'?'Carga asegurada.':parcel.hint}`:pickup&&arcade&&service.id==='parcel'?'F: un pedido · G: dos pedidos. Dos destinos sin volver a Miga.':pickup?`F: ${service.action.toLowerCase()}. Sigue el marcador hasta el destino.`:parcel.hint;
+  ui['cargo-label'].textContent = pickup ? 'NO CARGO' : parcel.metric;
+  ui['cargo-value'].textContent = pickup ? 'Ready to roll' : `${Math.round(state.condition)}%`;
+  $('parcel-hint').textContent=express?`W: accelerate · A/D: lanes · Shift: turbo. Automatic service at the exit. ${service.id==='parcel'?'Cargo secured.':parcel.hint}`:pickup&&arcade&&service.id==='parcel'?'F: one order · G: two orders. Two stops without returning to Miga.':pickup?`F: ${service.action.toLowerCase()}. Follow the marker to your destination.`:parcel.hint;
   ui['battery-value'].textContent = `${Math.round(state.battery)}/${state.capacity}`;
   ui.battery.style.width = `${state.battery/state.capacity*100}%`;
   $('turbo-label').textContent=state.boostTimer>0?`SUPER ${state.boostTimer.toFixed(1)}s`:'TURBO';
   document.body.classList.toggle('boosting',state.boosting&&state.phase==='playing');
-  $('arcade-points').textContent=state.points.toLocaleString('es-ES');
+  $('arcade-points').textContent=state.points.toLocaleString('en-US');
   $('combo-pill').textContent=`×${state.combo}`;
   $('combo-fill').style.width=`${state.comboTimer*10}%`;
   const remaining=Math.max(0,Math.ceil(state.deliveryBudget-state.parcelElapsed));
-  $('rush-clock').textContent=pickup?service.action.toUpperCase():remaining?`PROPINA · ${remaining}s`:'SIN BONO DE TIEMPO';
+  $('rush-clock').textContent=pickup?service.action.toUpperCase():remaining?`TIP · ${remaining}s`:'NO SPEED BONUS';
   $('rush-clock').classList.toggle('urgent',!pickup&&remaining<10);
   ui.speed.innerHTML = `${Math.round(Math.hypot(state.vx, state.vz) * 3.6)} <small>km/h</small>`;
   $('turn-goals').classList.toggle('hidden',!arcade);
-  $('flow-status').textContent=express?`SPEED FLOW · ${state.flows} · RACHA ${state.deliveryStreak}`:'OBJETIVOS DEL TURNO';
+  $('flow-status').textContent=express?`SPEED FLOW · ${state.flows} · STREAK ${state.deliveryStreak}`:'SHIFT GOALS';
   $('flow-fill').style.width=`${express?state.flowTimer/2.5*100:0}%`;
   for(const [i,mission] of state.missions.entries()) {
     const item=$(`goal-${i}`);
-    const value=mission.id==='distance'?`${(mission.value/1000).toFixed(1)} / 1,5 km`:`${mission.value} / ${mission.target}`;
+    const value=mission.id==='distance'?`${(mission.value/1000).toFixed(1)} / 1.5 km`:`${mission.value} / ${mission.target}`;
     item.textContent=`${mission.done?'✓ ':''}${mission.title} · ${mission.done?'+'+mission.reward:value}`;
     item.classList.toggle('done',mission.done);
   }
   const near = canInteract(state);
   ui.interaction.classList.toggle('hidden', !near);
   $('double-order').classList.toggle('hidden',!near||!pickup||!arcade||service.id!=='parcel');
-  ui['interaction-text'].textContent = pickup ? service.action : service.id==='passenger'?`Dejar a ${stop.customer}`:service.id==='moving'?'Descargar muebles':`Entregar a ${stop.customer}`;
-  ui['target-tag-label'].textContent = express?`SALIDA ${state.highwayExit+1}`:pickup ? service.pickup.toUpperCase() : stop.customer.toUpperCase();
+  ui['interaction-text'].textContent = pickup ? service.action : service.id==='passenger'?`Drop off ${stop.customer}`:service.id==='moving'?'Unload furniture':`Deliver to ${stop.customer}`;
+  ui['target-tag-label'].textContent = express?`EXIT ${state.highwayExit+1}`:pickup ? service.pickup.toUpperCase() : stop.customer.toUpperCase();
   ui['target-tag-distance'].textContent = `${distance} m`;
   $('touch-interact').style.background = near ? '#d5fa76' : '';
   $('touch-interact').style.color=near?'#18221b':'';
@@ -436,13 +436,13 @@ function frame(timestamp) {
       event.bonuses.push(...next.bonuses);
     }
     jumpRequested = false;
-    if (event.hit) { beep('hit'); toast(event.actor?'¡Permiso, vecino! Comparte la acera.':state.stage === 'delivery' ? `¡Uy! ${orderFor(state).hint}` : '¡Ese camino está ocupado! Busca un hueco.'); }
+    if (event.hit) { beep('hit'); toast(event.actor?'Coming through! Share the sidewalk.':state.stage === 'delivery' ? `Oops! ${orderFor(state).hint}` : 'That way is blocked! Look for a gap.'); }
     if (event.hopped) beep('hop');
-    if (event.pad) {beep('boost');toast('¡SUPERTURBO! 2,4 segundos de velocidad extra y batería recargada.');}
-    if (event.ramp) {beep('hop');toast('¡Por el aire! Un atajo con estilo.');}
+    if (event.pad) {beep('boost');toast('SUPERBOOST! 2.4 seconds of extra speed and a battery top-up.');}
+    if (event.ramp) {beep('hop');toast('Airborne! A shortcut with style.');}
     for(const bonus of event.bonuses) showBonus(bonus);
     if(replay)captureReplay(replay,state);
-    if(event.missedExit) toast('Salida perdida. ¡Sigue hacia el próximo desvío!');
+    if(event.missedExit) toast('Missed exit. Keep going to the next one!');
     if(event.expired) finishTurn();
     else if(isHighway(state)&&canInteract(state)) action();
   }
@@ -454,8 +454,8 @@ function frame(timestamp) {
   const ghost=ghostActive?replayAt(trace,state.elapsed):null;
   world.showGhost(ghost,state.vehicle);
   $('ghost-status').classList.toggle('hidden',!ghostActive);
-  $('ghost-status').textContent=ghost?`TU RÉCORD · ${ghost.z>=state.z?'VAS DELANTE':'TE LLEVA'} ${Math.round(Math.abs(ghost.z-state.z))} m`
-    :trace?'Fantasma: turno récord finalizado':'Marca tu récord con este vehículo para activar el fantasma';
+  $('ghost-status').textContent=ghost?`YOUR BEST · ${ghost.z>=state.z?'YOU LEAD BY':'GHOST LEADS BY'} ${Math.round(Math.abs(ghost.z-state.z))} m`
+    :trace?'Ghost: best run complete':'Set a record with this vehicle to unlock your ghost';
   world.renderer.render(world.scene, world.camera);
   if (!['intro','menu'].includes(state.phase)) {
     updateUI();
@@ -524,12 +524,12 @@ $('sound').addEventListener('click', async () => {
     if (audio.state === 'suspended') await audio.resume();
     soundEnabled = !soundEnabled;
     $('sound-label').textContent = soundEnabled ? 'ON' : 'OFF';
-    $('sound').setAttribute('aria-label', soundEnabled ? 'Desactivar sonido' : 'Activar sonido');
+    $('sound').setAttribute('aria-label', soundEnabled ? 'Mute sound' : 'Enable sound');
     $('sound').setAttribute('aria-pressed', String(soundEnabled));
     if (soundEnabled) beep();
   } catch (error) {
     console.error('Roco audio failed:', error);
-    toast('No se pudo activar el sonido en este navegador.');
+    toast('Sound could not be enabled in this browser.');
   }
 });
 const handled = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','KeyF','KeyG','KeyR','KeyQ','KeyE','Escape']);
@@ -549,7 +549,7 @@ window.addEventListener('keydown', (event) => {
   if (event.repeat) return;
   if (event.code === 'KeyF') action();
   if (event.code === 'KeyG'&&state.stage==='pickup'&&serviceFor(state).id==='parcel') action(true);
-  if (event.code === 'KeyR') { resetPosition(state); toast('De vuelta al camino. ¡Seguimos!'); }
+  if (event.code === 'KeyR') { resetPosition(state); toast('Back on the road. Keep going!'); }
 });
 window.addEventListener('keyup', (event) => { keys.delete(event.code); });
 window.addEventListener('blur', () => { keys.clear(); if (state.phase === 'playing') pause(); });
@@ -576,7 +576,7 @@ canvas.addEventListener('pointermove', (event) => {
   dragging.x = event.clientX;
 });
 for (const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name, () => { dragging = null; });
-canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); if (state.phase === 'playing') pause(); showError(new Error('Se ha perdido el contexto gráfico. Recarga para volver a jugar.')); });
+canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); if (state.phase === 'playing') pause(); showError(new Error('The graphics context was lost. Reload to play again.')); });
 
 try {
   world = createWorld(canvas);

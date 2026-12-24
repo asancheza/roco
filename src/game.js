@@ -2,11 +2,11 @@ import { LEVELS, EQUIPMENT, PARCELS, BOOST_PADS, actorsAt, hazardBoxes, rampAt }
 import { highwayX,highwayHeight,highwayStop,isHighway } from './highway.js';
 import {vehicleFor,serviceFor} from './fleet.js';
 
-export const DEPOT = { x: -12, z: 8, name: 'Miga · café & pan' };
+export const DEPOT = { x: -12, z: 8, name: 'Miga · coffee & bread' };
 export const STOPS = [
-  { x: -20, z: -13, name: 'La casa azul', customer: 'Nora', item: 'Un desayuno para Nora', color: 0x7bbec5 },
-  { x: 18, z: -16, name: 'Flores para Alma', customer: 'Alma', item: 'Un café para Alma', color: 0xde9a9c },
-  { x: 22, z: 17, name: 'El rincón de Leo', customer: 'Leo', item: 'Una merienda para Leo', color: 0xe9b968 },
+  { x: -20, z: -13, name: 'The blue house', customer: 'Nora', item: 'Breakfast for Nora', color: 0x7bbec5 },
+  { x: 18, z: -16, name: 'Alma Flowers', customer: 'Alma', item: 'Coffee for Alma', color: 0xde9a9c },
+  { x: 22, z: 17, name: "Leo's corner", customer: 'Leo', item: 'A snack for Leo', color: 0xe9b968 },
 ];
 export const SPAWN = { x: 0, z: 12 };
 export const INTERACTION_RADIUS = 2.8;
@@ -14,10 +14,10 @@ export const WORLD_LIMIT = 31;
 export function depotFor(level) { return LEVELS[level].depot??DEPOT; }
 
 export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehicle = 'roco') {
-  if (!Number.isInteger(level) || !LEVELS[level]) throw new RangeError('Nivel desconocido');
+  if (!Number.isInteger(level) || !LEVELS[level]) throw new RangeError('Unknown destination');
   const gear = EQUIPMENT.find((item) => item.id === equipment);
-  if (!gear) throw new RangeError('Equipo desconocido');
-  if(!['route','arcade'].includes(mode)) throw new RangeError('Modo desconocido');
+  if (!gear) throw new RangeError('Unknown equipment');
+  if(!['route','arcade'].includes(mode)) throw new RangeError('Unknown mode');
   vehicleFor(vehicle);
   const state={
     level, equipment, mode, vehicle, capacity: gear.capacity,
@@ -43,11 +43,11 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehic
   }
   const service=serviceFor(state);
   state.missions=[
-    {id:'deliveries',title:`Completa 3 ${service.plural}`,target:3,value:0,done:false,reward:500},
-    isHighway(state)?{id:'flow',title:'Encadena 3 Speed Flow',target:3,value:0,done:false,reward:400}
-      :{id:'pads',title:'Activa 3 aceleradores',target:3,value:0,done:false,reward:400},
-    isHighway(state)?{id:'distance',title:'Recorre 1,5 km',target:1500,value:0,done:false,reward:600}
-      :{id:'care',title:service.id==='parcel'?'Entrega 2 pedidos al 90%':`Completa 2 ${service.plural} al 90%`,target:2,value:0,done:false,reward:600},
+    {id:'deliveries',title:`Complete 3 ${service.plural}`,target:3,value:0,done:false,reward:500},
+    isHighway(state)?{id:'flow',title:'Trigger 3 Speed Flows',target:3,value:0,done:false,reward:400}
+      :{id:'pads',title:'Use 3 boost pads',target:3,value:0,done:false,reward:400},
+    isHighway(state)?{id:'distance',title:'Travel 1.5 km',target:1500,value:0,done:false,reward:600}
+      :{id:'care',title:`Complete 2 ${service.plural} at 90%`,target:2,value:0,done:false,reward:600},
   ];
   return state;
 }
@@ -142,7 +142,7 @@ function updateMissions(state) {
     if(!mission.done&&mission.value>=mission.target) {
       mission.done=true;
       state.points+=mission.reward;
-      bonuses.push({points:mission.reward,label:'OBJETIVO COMPLETADO',combo:1});
+      bonuses.push({points:mission.reward,label:'GOAL COMPLETE',combo:1});
     }
   }
   return bonuses;
@@ -226,7 +226,7 @@ function advance(state, input, dt, obstacles) {
       state.padCooldowns[pad.id] = 12;
       state.boosts += 1;
       event.pad = true;
-      event.bonuses.push(award(state,40,'TURBO RECOGIDO'));
+      event.bonuses.push(award(state,40,'BOOST PICKUP'));
     }
   }
   const length = Math.hypot(input.x, input.z);
@@ -249,7 +249,7 @@ function advance(state, input, dt, obstacles) {
   state.drift = Math.min(1, lateral / 22) * Math.min(1, velocity / 5);
   state.driftTime=state.drift>0.45&&velocity>8?state.driftTime+dt:0;
   if(state.driftTime>0.3&&state.styleCooldown===0) {
-    event.bonuses.push(award(state,100,'DERRAPE LIMPIO',true));
+    event.bonuses.push(award(state,100,'CLEAN DRIFT',true));
     state.styleCooldown=3;
     state.driftTime=0;
   }
@@ -316,7 +316,7 @@ function advance(state, input, dt, obstacles) {
     state.jumps += 1;
     state.happy = 1;
     event.ramp = true;
-    event.bonuses.push(award(state,150,'ATAJO AÉREO',true));
+    event.bonuses.push(award(state,150,'AIRTIME SHORTCUT',true));
   }
   const floor = Math.max(after.height, support);
   if (!event.ramp && state.y <= floor && state.vy < 0) {
@@ -356,7 +356,7 @@ function advance(state, input, dt, obstacles) {
     for(const actor of actors) {
       const gap=Math.hypot(actor.x-state.x,actor.z-state.z)-actor.radius;
       if(gap>0.95&&gap<1.8&&!state.nearMisses[actor.id]) {
-        event.bonuses.push(award(state,75,'¡POR LOS PELOS!',true));
+        event.bonuses.push(award(state,75,'NEAR MISS',true));
         state.nearMisses[actor.id]=8;
       }
     }

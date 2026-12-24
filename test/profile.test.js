@@ -25,7 +25,7 @@ test('completed cities unlock the next destination and preserve independent best
   for(let level=3;level<LEVELS.length;level++) profile=recordRun(profile,finished(level));
   assert.equal(profile.unlocked,LEVELS.length-1);
   assert.ok(profile.records.every(Boolean));
-  assert.throws(()=>recordRun(profile,newGame()),/terminado/);
+  assert.throws(()=>recordRun(profile,newGame()),/has not finished/);
 });
 test('three-city and published six-city saves migrate without losing equipment or either mode record',()=>{
   const local=storage();
@@ -60,7 +60,7 @@ test('invalid or unavailable storage surfaces an error instead of faking a saved
   assert.throws(()=>readProfile(local));
   for(const partial of [{unlocked:LEVELS.length},{equipment:'sport'},{records:[null]},{records:[{score:20,time:-2,average:90,medal:'gold'},null,null]}]) {
     local.setItem(PROFILE_KEY,JSON.stringify({...emptyProfile(),...partial}));
-    assert.throws(()=>readProfile(local),/formato/);
+    assert.throws(()=>readProfile(local),/invalid format/);
   }
   assert.throws(()=>writeProfile({setItem(){throw new Error('Storage blocked');}},emptyProfile()),/blocked/);
 });
@@ -73,7 +73,7 @@ test('ghost storage preserves traces and rejects invalid or unbounded samples',(
   for(const trace of [[[0,0,0,0,0],[0,1,1,1,1]],[[0,0,0,0,0],[1,1,1,'bad',1]],Array.from({length:1201},(_,i)=>[i,0,0,0,0])]) {
     profile.ghosts[6]=trace;
     writeProfile(local,profile);
-    assert.throws(()=>readProfile(local),/formato/);
+    assert.throws(()=>readProfile(local),/invalid format/);
   }
 });
 
@@ -93,5 +93,5 @@ test('arcade records stay separate, survive reload and only unlock equipment aft
   delete legacy.arcadeRecords;
   writeProfile(local,legacy);
   assert.ok(readProfile(local).arcadeRecords.every((r)=>r===null));
-  assert.throws(()=>recordRun(profile,{...newGame(0,'balanced','arcade'),phase:'finished'}),/terminado/);
+  assert.throws(()=>recordRun(profile,{...newGame(0,'balanced','arcade'),phase:'finished'}),/has not finished/);
 });

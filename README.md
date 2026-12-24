@@ -4,6 +4,8 @@
 
 Arcade 3D de transporte con siete vehículos originales: Roco, bici cargo, moto express, coche taxi, 4x4, Cyber pickup angular y camión de mudanzas. Doce destinos, siete autopistas continuas, contrarreloj, pedidos dobles, mejoras y combos. Interfaz de grafito inspirada en Linear y mundos de colores. Incluye una portada y el juego en `play/`. Three.js y Vite; sin modelos externos, fuentes remotas, cuentas ni servicios de backend. Open source con licencia MIT.
 
+The website and in-game UI are in English, including menus, controls, accessibility labels, shift results and error messages. Local place names keep their original spelling. Existing saved progress, records and ghosts are preserved.
+
 ## Ejecutar
 
 Requiere Node.js 20.19+ o 22.12+.

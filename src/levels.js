@@ -2,23 +2,23 @@ import { CITY_LAYOUTS } from './cities.js';
 import {HIGHWAY_ROUTES,isHighway} from './highway.js';
 
 export const EQUIPMENT = [
-  { id: 'balanced', name: 'De serie', description: 'Ágil, estable y listo para todo.', unlock: 0, speed: 0, turbo: 0, capacity: 100, protection: 1 },
-  { id: 'sport', name: 'Motor sport', description: '+20% de velocidad. Curvas con carácter.', unlock: 1, speed: 0, speedMultiplier:1.2, turbo: 4, capacity: 90, protection: 1 },
-  { id: 'battery', name: 'Batería XL', description: 'Un 60% más de batería para tu turbo.', unlock: 1, speed: 0, turbo: 0.5, capacity: 160, protection: 1 },
-  { id: 'suspension', name: 'Suspensión pro', description: 'Reduce un 50% los golpes y derrames.', unlock: 2, speed: 0.4, turbo: 0.5, capacity: 110, protection: 0.5 },
+  { id: 'balanced', name: 'Stock', description: 'Agile, stable and ready for anything.', unlock: 0, speed: 0, turbo: 0, capacity: 100, protection: 1 },
+  { id: 'sport', name: 'Sport motor', description: '+20% speed. A little more attitude in the corners.', unlock: 1, speed: 0, speedMultiplier:1.2, turbo: 4, capacity: 90, protection: 1 },
+  { id: 'battery', name: 'XL battery', description: '60% more battery for your turbo.', unlock: 1, speed: 0, turbo: 0.5, capacity: 160, protection: 1 },
+  { id: 'suspension', name: 'Pro suspension', description: '50% less damage from bumps and spills.', unlock: 2, speed: 0.4, turbo: 0.5, capacity: 110, protection: 0.5 },
 ];
 
 export const PARCELS = {
-  coffee: { name: 'Café', icon: '☕', hint: 'Curvas suaves: el café se derrama al girar fuerte.', metric: 'CAFÉ EN SU VASO', decay: 0, color: 0xb8845e },
-  ice: { name: 'Helado', icon: '❄', hint: '¡Al fresco! El helado se derrite con el tiempo.', metric: 'HELADO CONGELADO', decay: 0.65, color: 0xe7a6bf },
-  pizza: { name: 'Pizza', icon: '△', hint: 'Directo al destino: la pizza pierde temperatura.', metric: 'PIZZA CALIENTE', decay: 0.3, color: 0xeab368 },
+  coffee: { name: 'Coffee', icon: '☕', hint: 'Easy on the turns: coffee spills when you corner hard.', metric: 'COFFEE IN THE CUP', decay: 0, color: 0xb8845e },
+  ice: { name: 'Ice cream', icon: '❄', hint: 'Keep it cool! Ice cream melts over time.', metric: 'ICE CREAM FROZEN', decay: 0.65, color: 0xe7a6bf },
+  pizza: { name: 'Pizza', icon: '△', hint: 'Head straight there: pizza cools over time.', metric: 'PIZZA TEMPERATURE', decay: 0.3, color: 0xeab368 },
 };
 
 const cone = (x, z) => ({ kind: 'cone', x, z, w: 0.7, d: 0.7, height: 0.65 });
 const barrier = (x, z, w, d) => ({ kind: 'barrier', x, z, w, d, height: 1.35 });
 export const LEVELS = [
   {
-    name: 'Bahía Bonita', subtitle: 'Aprende las calles. Encuentra tu ritmo.', time: '09:00 · PASEO MATINAL', city: 'BAHÍA BONITA', theme: 'coast', limit: 31,
+    name: 'Bahía Bonita', subtitle: 'Learn the streets. Find your rhythm.', time: '09:00 · MORNING RUN', city: 'BAHÍA BONITA', theme: 'coast', limit: 31,
     speed: 10, turbo: 18, gold: 90, silver: 145, sky: 0xdcece7, sun: 0xffedcd,
     orders: [{ stop: 0, type: 'coffee' }, { stop: 1, type: 'pizza' }, { stop: 2, type: 'ice' }],
     hazards: [cone(-2, 4), cone(1, -10), cone(12, 14), barrier(15, -4.4, 5, 0.45)],
@@ -26,7 +26,7 @@ export const LEVELS = [
     traffic: 3,
   },
   {
-    name: 'Madrid', subtitle: 'Plaza, mercado y café. Esquiva el bullicio.', time: '13:00 · HORA DEL MERCADO', city: 'MADRID', theme: 'madrid', limit: 40,
+    name: 'Madrid', subtitle: 'Plazas, markets and coffee. Weave through the bustle.', time: '13:00 · MARKET HOUR', city: 'MADRID', theme: 'madrid', limit: 40,
     destinations: [[-30,-17,'La Latina'],[29,-28,'Mercado del Sol'],[31,17,'Terraza de Leo']],
     speed: 12, turbo: 22, gold: 135, silver: 205, sky: 0xe5eddd, sun: 0xffe6bc,
     orders: [{ stop: 1, type: 'ice' }, { stop: 2, type: 'coffee' }, { stop: 0, type: 'pizza' }],
@@ -35,7 +35,7 @@ export const LEVELS = [
     traffic: 5,
   },
   {
-    name: 'San Francisco', subtitle: 'Rampas, bahía y velocidad al atardecer.', time: '19:30 · TURNO DORADO', city: 'SAN FRANCISCO', theme: 'sf', limit: 44,
+    name: 'San Francisco', subtitle: 'Ramps, bay views and golden-hour speed.', time: '19:30 · GOLDEN HOUR', city: 'SAN FRANCISCO', theme: 'sf', limit: 44,
     destinations: [[-31,-27,'Painted Corner'],[31,-28,'Bay Flowers'],[35,18,'Sunset Records']],
     speed: 13, turbo: 24, gold: 150, silver: 225, sky: 0xe9d9cf, sun: 0xffc49c,
     orders: [{ stop: 2, type: 'pizza' }, { stop: 0, type: 'ice' }, { stop: 1, type: 'coffee' }],
@@ -44,7 +44,7 @@ export const LEVELS = [
     traffic: 7,
   },
   {
-    name: 'Bangkok', subtitle: 'Canales, mercados y un ritmo diferente.', time: '17:00 · MERCADO DEL CANAL', city: 'BANGKOK', theme: 'bangkok', limit: 48,
+    name: 'Bangkok', subtitle: 'Canals, markets and a different rhythm.', time: '17:00 · CANAL MARKET', city: 'BANGKOK', theme: 'bangkok', limit: 48,
     destinations: [[-34,-30,'Soi del mercado'],[35,-24,'Casa del canal'],[35,30,'Night Market']],
     speed: 14, turbo: 26, gold: 160, silver: 240, sky: 0xe5ddcb, sun: 0xffd5a5,
     orders: [{stop:1,type:'coffee'},{stop:0,type:'pizza'},{stop:2,type:'ice'}],
@@ -53,7 +53,7 @@ export const LEVELS = [
     traffic: 9,
   },
   {
-    name: 'Río de Janeiro', subtitle: 'De la plaza al paseo de Ipanema.', time: '16:00 · BRISA DE IPANEMA', city: 'RÍO DE JANEIRO', theme: 'rio', limit: 52,
+    name: 'Rio de Janeiro', subtitle: 'From the plaza to the Ipanema waterfront.', time: '16:00 · IPANEMA BREEZE', city: 'RIO DE JANEIRO', theme: 'rio', limit: 52,
     destinations: [[-38,-30,'Casa de Lapa'],[39,-27,'Jardim da Alma'],[39,34,'Quiosco de Ipanema']],
     speed: 15, turbo: 28, gold: 165, silver: 245, sky: 0xcce5df, sun: 0xffe1b4,
     orders: [{stop:2,type:'ice'},{stop:1,type:'pizza'},{stop:0,type:'coffee'}],
@@ -62,7 +62,7 @@ export const LEVELS = [
     traffic: 10,
   },
   {
-    name: 'Miami', subtitle: 'Express: avenidas abiertas, carga asegurada y velocidad.', time: '18:30 · SOUTH BEACH EXPRESS', city: 'MIAMI', theme: 'miami', express:true, limit: 56,
+    name: 'Miami', subtitle: 'Express: open roads, secured cargo and pure speed.', time: '18:30 · SOUTH BEACH EXPRESS', city: 'MIAMI', theme: 'miami', express:true, limit: 56,
     destinations: [[-43,-34,'Ocean Drive'],[43,-32,'Art Deco Florist'],[44,36,'South Beach']],
     speed: 16, turbo: 30, gold: 170, silver: 255, sky: 0xe5dbe8, sun: 0xffd1ba,
     orders: [{stop:1,type:'ice'},{stop:2,type:'pizza'},{stop:0,type:'coffee'}],

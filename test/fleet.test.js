@@ -21,7 +21,7 @@ function storage() {
 }
 
 test('vehicles have measurable speed, response and collision resistance differences',()=>{
-  assert.throws(()=>newGame(0,'balanced','route','missing'),/Vehículo/);
+  assert.throws(()=>newGame(0,'balanced','route','missing'),/Unknown vehicle/);
   const car=playing('car'),bike=playing('bike'),truck=playing('truck');
   for(const state of [car,bike,truck]) {
     state.x=state.z=0;
@@ -134,6 +134,6 @@ test('fleet selection, per-vehicle mode records and ghosts survive reload withou
   assert.equal(profile.arcadeRecords[6],null);
   for(const partial of [{vehicle:'unknown'},{fleet:{bad:{}}},{fleet:{car:{records:[]}}}]) {
     local.setItem(PROFILE_KEY,JSON.stringify({...emptyProfile(),...partial}));
-    assert.throws(()=>readProfile(local),/formato/);
+    assert.throws(()=>readProfile(local),/invalid format/);
   }
 });

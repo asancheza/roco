@@ -25,8 +25,12 @@ async function start(id,city='miami',mode='arcade') {
   await keys();
   await page.goto(`${base}/play/?city=${city}&vehicle=${id}`);
   await page.waitForFunction(()=>window.__roco?.renderer().calls>0);
+  assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  assert.match(await page.locator('#intro h1').innerText(),/The world/);
+  assert.equal(await page.locator('#sound').getAttribute('aria-label'),'Enable sound');
   assert.equal((await snapshot()).vehicle,id,'Fleet landing link must select its vehicle');
   await page.locator('#start').click();
+  assert.equal(await page.locator('#garage-title').innerText(),'Where to today?');
   assert.equal(await page.locator('.vehicle-card').count(),7);
   await page.waitForFunction(()=>[...document.querySelectorAll('.vehicle-card img')].every((image)=>image.complete&&image.naturalWidth>0));
   await page.locator(`[data-vehicle="${id}"]`).click();
@@ -63,12 +67,13 @@ try {
     assert.equal(state.stage,'delivery');
     assert.equal(state.queuedParcel,null);
     assert.equal(await page.locator('#run-service-label').innerText(),service.plural.toUpperCase());
-    assert.equal(await page.locator('#cargo-label').innerText(),service.cargo?.metric??'PIZZA CALIENTE');
+    assert.equal(await page.locator('#cargo-label').innerText(),service.cargo?.metric??'PIZZA TEMPERATURE');
     console.log(`${vehicle.name}: actual keyboard driving, Speed Flow and automatic ${service.name.toLowerCase()} passed.`);
   }
   await page.waitForFunction(()=>window.__roco.snapshot().phase==='finished',null,{timeout:160000});
   await page.locator('#finish').waitFor();
-  assert.match(await page.locator('#unlock-message').innerText(),/1 mudanza/);
+  assert.match(await page.locator('#finish-title').innerText(),/Time up!/);
+  assert.match(await page.locator('#unlock-message').innerText(),/1 move/);
   let profile=await page.evaluate(()=>window.__roco.profile());
   assert.equal(profile.fleet.truck.arcadeRecords[5].delivered,1);
   assert.ok(profile.fleet.truck.ghosts[5].length>2);
@@ -77,7 +82,7 @@ try {
   await page.waitForFunction(()=>window.__roco?.renderer().calls>0);
   assert.equal((await snapshot()).vehicle,'truck','Chosen vehicle must survive reload without a query');
   await page.locator('#start').click();await page.locator('#start-run').click();
-  await page.waitForFunction(()=>document.getElementById('ghost-status').textContent.includes('TU RÉCORD'));
+  await page.waitForFunction(()=>document.getElementById('ghost-status').textContent.includes('YOUR BEST'));
   await capture('fleet-truck-ghost');
   console.log('Truck timeout, per-vehicle record, chosen fleet model and ghost survive reload.');
 
@@ -85,6 +90,7 @@ try {
   for(let number=0;number<3;number++)await exit(number,8);
   profile=await page.evaluate(()=>window.__roco.profile());
   assert.equal((await snapshot()).phase,'finished');
+  assert.match(await page.locator('#finish-title').innerText(),/Great work/);
   assert.equal((await snapshot()).timeLeft,90);
   assert.ok(profile.fleet.car.records[8]);
   assert.equal(profile.records[8],null);
@@ -109,7 +115,7 @@ try {
     assert.equal((await snapshot()).stage,'delivery');
     assert.equal((await snapshot()).queuedParcel,null);
     assert.equal(await page.locator('#double-order').isVisible(),false);
-    assert.match(await page.locator('#cargo-label').innerText(),id==='car'?/CONFORT/:/MUEBLES/);
+    assert.match(await page.locator('#cargo-label').innerText(),id==='car'?/PASSENGER COMFORT/:/FURNITURE CONDITION/);
     await capture(`fleet-madrid-${id}`);
   }
   await page.setViewportSize({width:390,height:844});
@@ -124,13 +130,18 @@ try {
   const objective=await page.locator('.objective-card').boundingBox();
   assert.ok(objective.x+objective.width<=390/2-12,'Mobile objective must not cover the vehicle in the center lane');
   await capture('fleet-mobile-bike');
-  await page.keyboard.press('Escape');await page.locator('#pause-garage').click();
+  await page.keyboard.press('Escape');
+  assert.match(await page.locator('#pause-panel').innerText(),/Your shift is paused/);
+  assert.equal(await page.locator('#pause').getAttribute('aria-label'),'Resume game');
+  await page.locator('#pause-garage').click();
   await capture('fleet-mobile-garage');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 
   for(const width of [1440,390]) {
     await page.setViewportSize({width,height:960});
     await page.goto(base);
+    assert.equal(await page.locator('html').getAttribute('lang'),'en');
+    assert.match(await page.locator('h1').innerText(),/Small robot/);
     for(const image of await page.locator('img').all())await image.scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>[...document.images].every((image)=>image.complete&&image.naturalWidth>0));
     assert.equal(await page.locator('.fleet-card').count(),7);

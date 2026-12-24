@@ -337,7 +337,7 @@ test('arcade deliveries add 10–25 seconds and continue beyond three deliveries
     assert.equal(state.delivered,i+1);
   }
   assert.equal(state.timeEarned,state.timeLeft-5);
-  assert.throws(()=>newGame(0,'balanced','other'),/Modo/);
+  assert.throws(()=>newGame(0,'balanced','other'),/Unknown mode/);
 });
 
 test('double orders carry both parcels and preserve the second parcel condition and elapsed time',()=>{
@@ -367,7 +367,7 @@ test('double orders carry both parcels and preserve the second parcel condition 
 
 test('Miami Express has a clear motorway, secured cargo and direct dispatch to the next exit',()=>{
   const state={...newGame(5,'balanced','arcade'),phase:'playing'};
-  assert.ok(orderFor(state).stop.name.startsWith('Salida'));
+  assert.ok(orderFor(state).stop.name.startsWith('Exit'));
   for(let i=0;i<2400;i++) {
     const yaw=highwayYaw(state.z);
     step(state,{...idle,x:-Math.sin(yaw),z:-Math.cos(yaw),boost:true},1/60);

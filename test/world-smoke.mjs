@@ -35,7 +35,7 @@ async function start(slug,mode='arcade') {
   await page.waitForFunction(()=>window.__roco?.renderer().calls>0);
   assert.equal(await page.locator('#error').isVisible(),false);
   assert.equal(await page.locator('.intro-routes a').count(),3);
-  assert.match(await page.locator('#intro h1').innerText(),/El mundo/);
+  assert.match(await page.locator('#intro h1').innerText(),/The world/);
   await page.locator('#start').click();
   assert.equal(await page.locator('.level-card').count(),12);
   await page.locator(`[data-mode="${mode}"]`).click();

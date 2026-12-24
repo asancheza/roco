@@ -74,7 +74,7 @@ try {
   await page.waitForFunction(()=>window.__roco.snapshot().phase==='finished',null,{timeout:160000});
   await page.locator('#finish').waitFor();
   assert.equal((await snapshot()).timeLeft,0);
-  assert.match(await page.locator('#finish-title').innerText(),/Tiempo fuera/);
+  assert.match(await page.locator('#finish-title').innerText(),/Time up/);
   let profile=await page.evaluate(()=>window.__roco.profile());
   assert.equal(profile.arcadeRecords[5].delivered,1);
   assert.equal(profile.records[5],null);
@@ -86,7 +86,7 @@ try {
   assert.equal(profile.arcadeRecords[5].delivered,1);
   await page.locator('#start').click();
   await page.locator('#start-run').click();
-  await page.waitForFunction(()=>document.getElementById('ghost-status').textContent.includes('TU RÉCORD'));
+  await page.waitForFunction(()=>document.getElementById('ghost-status').textContent.includes('YOUR BEST'));
   await capture('roco-best-run-ghost');
   console.log('Timeout results and separate arcade records survive reload.');
 

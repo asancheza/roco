@@ -37,7 +37,7 @@ export const CITY_LAYOUTS = [
   },
   {
     limit:70,depot:{x:-12,z:13,name:'Miga · Canal Market'},spawn:{x:-7,z:17},
-    destinations:[[-45,-34,'Soi du marché'],[42,-27,'Casa del canal'],[39,39,'Night Market']],
+    destinations:[[-45,-34,'Soi Market'],[42,-27,'Canal House'],[39,39,'Night Market']],
     layout:{
       roadColor:0xb4a68e,groundColor:0xd4c4a4,
       roads:[road(-12,0,9,132),road(-44,0,8,128),road(40,0,9,128),road(0,-34,131,10),road(0,14,132,10),road(0,40,130,9)],
@@ -59,13 +59,13 @@ export const CITY_LAYOUTS = [
   },
   {
     limit:78,depot:{x:0,z:12,name:'Miga · Ocean Drive'},spawn:{x:0,z:22},
-    destinations:[[-66,-40,'Salida 01 · Lincoln Road'],[66,-40,'Salida 02 · Art Deco District'],[66,40,'Salida 03 · South Beach']],
+    destinations:[[-66,-40,'Exit 01 · Lincoln Road'],[66,-40,'Exit 02 · Art Deco District'],[66,40,'Exit 03 · South Beach']],
     layout:{
       roadColor:0x829394,groundColor:0xe5dac7,
       roads:[road(50,0,18,152,'OCEAN EXPRESSWAY'),road(0,0,18,150),road(-48,0,16,148),...[-40,0,40].map((z)=>road(0,z,150,16))],
       plazas:[{x:48,z:-40,radius:8,color:0xe7d4ca}],
       blocks:[...row([-65,-24,24],-59,[0xb0d2c8,0xe6b3c5,0xc7b9d9],'deco',8),...row([-65,-24,30],-20,[0xe5bcce,0xa7cec9,0xe5d4a9],'deco',9),...row([-65,-24,30],20,[0xa4c5d5,0xe5bbcd,0xb5d2c0],'deco',8),...row([-65,-24,30],60,[0xe5c1a6,0xa9d2c8,0xd7b5cc],'deco',9)],
-      signs:[[-48,-31,'SALIDA 01 · LINCOLN RD'],[50,-31,'SALIDA 02 · ART DECO'],[50,49,'SALIDA 03 · SOUTH BEACH']],
+      signs:[[-48,-31,'EXIT 01 · LINCOLN RD'],[50,-31,'EXIT 02 · ART DECO'],[50,49,'EXIT 03 · SOUTH BEACH']],
       exits:[{x:-66,z:-40,name:'01 · LINCOLN ROAD'},{x:66,z:-40,name:'02 · ART DECO'},{x:66,z:40,name:'03 · SOUTH BEACH'}],
     },
   },

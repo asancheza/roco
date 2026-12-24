@@ -341,7 +341,7 @@ export function createWorld(canvas) {
   box(0.18, 0.56, 0.86, 0xf3dbab, 0, 1.99, -0.15, 0.015, cargo);
   body.add(cargo);
   cargo.visible = false;
-  const cargoSigns = Object.entries({ coffee: 'CAFÉ', pizza: 'PIZZA', ice: 'FRÍO' }).map(([type, text]) => {
+  const cargoSigns = Object.entries({ coffee: 'COFFEE', pizza: 'PIZZA', ice: 'CHILLED' }).map(([type, text]) => {
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.68,0.28), label(text, '#29443f', '#f4e3bb',256,96));
     sign.position.set(0,2.01,0.282);
     cargo.add(sign);
@@ -476,7 +476,7 @@ export function createWorld(canvas) {
       for(const exit of level.layout.exits??[]) {
         box(14,0.04,9,0xa5afa4,exit.x,0.17,exit.z,0,parent);
         for(const side of [-1,1]) box(14,0.025,0.16,0xf5edd4,exit.x,0.2,exit.z+side*4.4,0,parent);
-        const sign=new THREE.Mesh(new THREE.PlaneGeometry(10,1.3),label(`SALIDA ${exit.name}`,'#f3f5dc','#376858'));
+        const sign=new THREE.Mesh(new THREE.PlaneGeometry(10,1.3),label(`EXIT ${exit.name}`,'#f3f5dc','#376858'));
         sign.position.set(exit.x,4.6,exit.z-4.8);parent.add(sign);
         for(const side of [-1,1]) cylinder(0.09,0.11,4.6,0x657a71,exit.x+side*5,2.4,exit.z-4.8,parent,8);
       }
@@ -656,7 +656,7 @@ export function createWorld(canvas) {
       const strip=box(0.12,0.055,Math.hypot(ramp.length,ramp.height),0xe5eeaf,x,h/2+0.06,0,0,parent);
       strip.rotation.x=surface.rotation.x;
     }
-    const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.48),label('ATAJO ↗','#29443f','#d5fa76',256,96));
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.48),label('SHORTCUT ↗','#29443f','#d5fa76',256,96));
     sign.rotation.x=-Math.PI/2+Math.atan2(ramp.height,ramp.length);
     sign.position.set(0,h/2+0.1,0);
     parent.add(sign);

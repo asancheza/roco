@@ -94,7 +94,7 @@ async function driveTo(target, obstacles) {
 }
 try {
   await page.goto(baseURL);
-  await page.getByRole('heading',{name:'Pequeño robot. Grandes entregas.'}).waitFor();
+  await page.getByRole('heading',{name:'Small robot. Meet the whole fleet.'}).waitFor();
   assert.equal(await page.locator('.city-card').count(),LEVELS.length);
   assert.equal(await page.locator('img:not([loading="lazy"])').evaluateAll((images)=>images.every((image)=>image.complete&&image.naturalWidth>0)),true);
   await capture('roco-website');
@@ -102,7 +102,7 @@ try {
   await page.waitForFunction(() => window.__roco?.renderer().calls > 0);
   assert.equal(await page.locator('#error').isVisible(),false);
   await capture('roco-intro');
-  await page.getByRole('button',{name:'Empezar mi turno'}).click();
+  await page.getByRole('button',{name:'Start my shift'}).click();
   await page.locator('[data-mode="route"]').click();
   assert.equal(await page.locator('.level-card').count(),LEVELS.length);
   await page.locator('[data-level="0"]').click();
@@ -152,9 +152,9 @@ try {
     await capture(`roco-city-${level+1}`);
   }
   assert.equal((await snapshot()).phase,'finished');
-  await page.getByRole('heading',{name:'Buen trabajo, pequeño.'}).waitFor();
+  await page.getByRole('heading',{name:'Great work, little one.'}).waitFor();
   await capture('roco-finished');
-  await page.getByRole('button',{name:'Otra vuelta al barrio'}).click();
+  await page.getByRole('button',{name:'One more run'}).click();
   assert.equal((await snapshot()).delivered,0);
   await page.keyboard.down('d');
   await page.waitForTimeout(150);
