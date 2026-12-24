@@ -1,0 +1,52 @@
+import {VEHICLES} from './fleet.js';
+import {isHighway} from './highway.js';
+
+export const COSMETICS=[
+  {id:'stock',slot:'paint',name:'Factory paint',stat:'deliveries',target:0,color:null},
+  {id:'ocean',slot:'paint',name:'Ocean paint',stat:'deliveries',target:3,color:0x69cad0},
+  {id:'sunset',slot:'paint',name:'Sunset paint',stat:'clean',target:5,color:0xef9f83},
+  {id:'glow',slot:'lights',name:'Aurora lights',stat:'flows',target:3},
+  {id:'alloy',slot:'wheels',name:'Gold wheels',stat:'forks',target:1},
+];
+const stats=['runs','deliveries','clean','flows','forks','bestCombo'];
+export function newMastery() {
+  return {runs:0,deliveries:0,clean:0,flows:0,forks:0,bestCombo:0,paint:'stock',lights:false,wheels:false};
+}
+export function masteryFor(profile,vehicle) {return profile.mastery?.[vehicle]??newMastery();}
+export function unlockedCosmetic(mastery,item) {return mastery[item.stat]>=item.target;}
+export function masteryTitle(mastery) {
+  return mastery.forks>=1&&mastery.flows>=3?'Flow master':mastery.clean>=5?'Road artist':mastery.deliveries>=3?'Local hero':'Rookie';
+}
+export function validMasteryBank(bank) {
+  return Boolean(bank&&typeof bank==='object'&&!Array.isArray(bank)
+    &&Object.entries(bank).every(([id,m])=>VEHICLES.some((v)=>v.id===id)&&m
+      &&stats.every((stat)=>Number.isSafeInteger(m[stat])&&m[stat]>=0)
+      &&typeof m.lights==='boolean'&&typeof m.wheels==='boolean'
+      &&COSMETICS.some((item)=>item.slot==='paint'&&item.id===m.paint&&unlockedCosmetic(m,item))
+      &&COSMETICS.every((item)=>item.slot==='paint'||!m[item.slot]||unlockedCosmetic(m,item))));
+}
+export function equipCosmetic(profile,vehicle,id) {
+  const item=COSMETICS.find((item)=>item.id===id),m=masteryFor(profile,vehicle);
+  if(!item||!unlockedCosmetic(m,item))throw new RangeError('Cosmetic is locked or unknown');
+  if(!VEHICLES.some((v)=>v.id===vehicle))throw new RangeError('Unknown vehicle');
+  return {...profile,mastery:{...profile.mastery,[vehicle]:{...m,[item.slot]:item.slot==='paint'?id:!m[item.slot]}}};
+}
+export function recordMastery(profile,state) {
+  const previous=masteryFor(profile,state.vehicle);
+  const next={...previous,runs:previous.runs+1,deliveries:previous.deliveries+state.delivered,
+    clean:previous.clean+state.scores.filter((care)=>care>=90).length,
+    flows:previous.flows+state.flows,forks:previous.forks+state.forks,bestCombo:Math.max(previous.bestCombo,state.peakCombo)};
+  return {...profile.mastery,[state.vehicle]:next};
+}
+export function runAdvice(state) {
+  if(!state.delivered)return 'Take the marked exit or finish your first pickup. Every completed job keeps the shift alive.';
+  if(state.missedExits)return `You missed ${state.missedExits} exit${state.missedExits===1?'':'s'}. Move into the exit lane earlier.`;
+  if(state.collisions)return 'Keep your combo: brake before the corner instead of hitting the scenery.';
+  if(state.scores.some((care)=>care<90))return 'Smoother turns and gentler braking will improve care and fares.';
+  if(!isHighway(state))return 'Build your multiplier with smooth pickups and clean deliveries.';
+  if(state.mode!=='arcade')return 'Route complete. Try Time Attack for live contracts and a longer shift.';
+  if(state.flows<3)return 'Hold turbo on the open road to chain Speed Flow and build your multiplier.';
+  if(!state.forks)return 'Try the cyan turbo fork: follow its full line for a boost and bonus points.';
+  return state.contracts?'Great contract work. Keep your combo at ×5 and chain another clean exit.'
+    :'Ready for a bigger fare? Choose an Express contract before the next exit.';
+}

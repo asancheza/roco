@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {highwayX,highwayYaw,highwayHeight,highwayStop,highwayRoute,isHighway,HIGHWAY_WIDTH} from './highway.js';
+import {highwayX,highwayYaw,highwayHeight,highwayStop,highwayFork,highwayRoute,isHighway,HIGHWAY_WIDTH} from './highway.js';
 
 function createRouteWorld(scene,material,label,level) {
   const route=highwayRoute(level);
@@ -233,6 +233,28 @@ function createRouteWorld(scene,material,label,level) {
       ownedMaterials.add(sign.material);
     }};
   });
+  const forks=Array.from({length:3},()=>{
+    const parent=new THREE.Group();
+    group.add(parent);
+    const offset=(z,base)=>highwayFork(base+z,level).x-highwayX(base+z,level);
+    let base=0;
+    const road=ribbon(parent,8,(z)=>offset(z,base),0x466878,.18,120);
+    const edges=[-1,1].map((side)=>ribbon(parent,.25,(z)=>offset(z,base)+side*4,0x83dfed,.21,120));
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(7,1.4),label('CYAN FORK · +300','#d4faff','#294859',1024,256));
+    ownedMaterials.add(sign.material);
+    parent.add(sign);
+    return {index:null,update(index,enabled) {
+      parent.visible=enabled;
+      if(!enabled||this.index===index)return;
+      this.index=index;
+      const end=highwayStop(index,level).z+40;
+      base=end;
+      parent.position.z=base;
+      road.update(base);edges.forEach((edge)=>edge.update(base));
+      const start=base+120,side=highwayStop(index,level).side;
+      sign.position.set(highwayX(start,level)+side*22,highwayHeight(start,level)+5,140);
+    }};
+  });
   return {dispose() {
     const geometries=new Set();
     group.traverse((object)=>{if(object.geometry)geometries.add(object.geometry);});
@@ -267,6 +289,8 @@ function createRouteWorld(scene,material,label,level) {
       chunk.supports.scale.y=highwayHeight(base+50,level)+5;
     }
     exits.forEach((exit,i)=>exit.update(state.highwayExit+i-1));
+    const fork=highwayFork(state.z,level);
+    forks.forEach((item,i)=>item.update(fork.index+i,state.mode==='arcade'));
   }};
 }
 

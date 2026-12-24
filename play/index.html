@@ -24,7 +24,7 @@
       <section id="intro" class="intro">
         <div class="eyebrow"><span class="tiny-star">✳</span> WORLD TOUR · FLEET EDITION</div>
         <h1>The world<br />needs one<br /><span>more run.</span></h1>
-        <p class="intro-description">Seven vehicles. Deliveries, passengers and moving jobs.<br />Twelve destinations. Start with 90 s, earn time and go again.</p>
+        <p class="intro-description">Choose your jobs. Chase the cyan turbo forks.<br />Seven rides, twelve destinations and a new best to beat.</p>
         <button id="start" class="primary-button">Start my shift <span>↗</span></button>
         <div class="intro-note"><span class="key">W A S D</span> drive <span class="note-divider"></span> no installation, just play</div>
         <nav class="intro-routes" aria-label="Discover new routes"><a href="?city=tokyo"><strong>Tokyo <span>↗</span></strong><small>Midnight neon</small></a><a href="?city=route66"><strong>Route 66 <span>↗</span></strong><small>Open desert ahead</small></a><a href="?city=iceland"><strong>Iceland <span>↗</span></strong><small>Chase the northern lights</small></a></nav>
@@ -38,8 +38,13 @@
           <div class="stat"><span id="timer-label" class="stat-label">TIME LEFT</span><strong id="timer">01:30</strong></div>
         </div>
         <div class="level-chip"><span id="level-number">DESTINATION 01</span><strong id="level-name">Bahía Bonita</strong><small id="equipment-name">Stock</small></div>
-        <div class="arcade-score"><span>SHIFT SCORE</span><strong id="arcade-points">0</strong><div><span id="combo-pill">×1</span><span id="rush-clock">FIND YOUR ORDER</span></div><div class="combo-track"><span id="combo-fill"></span></div></div>
-        <details id="turn-goals" class="turn-goals" open aria-label="Shift goals"><summary><span id="flow-status">SHIFT GOALS</span><div class="flow-track"><span id="flow-fill"></span></div></summary><p id="goal-0"></p><p id="goal-1"></p><p id="goal-2"></p><p id="ghost-status" class="ghost-status hidden"></p></details>
+        <div class="arcade-score"><span>SHIFT SCORE</span><strong id="arcade-points">0</strong><div><span id="combo-pill">×1</span><span id="rush-clock">FIND YOUR ORDER</span></div><div class="combo-track"><span id="combo-fill"></span></div><p id="record-chase"></p></div>
+        <details id="turn-goals" class="turn-goals" open aria-label="Shift goals"><summary><span id="flow-status">SHIFT GOALS</span><div class="flow-track"><span id="flow-fill"></span></div></summary><p id="goal-0"></p><p id="goal-1"></p><p id="goal-2"></p><p id="driving-line"></p><p id="ghost-status" class="ghost-status hidden"></p></details>
+        <section id="job-board" class="job-board hidden" aria-label="Choose your highway job">
+          <div id="job-board-label">CHOOSE YOUR JOB · 1 / 2</div>
+          <div class="job-options"><button id="job-0" aria-pressed="true"><strong>1 · Local</strong><span>Next exit</span><small>Standard fare</small></button><button id="job-1" aria-pressed="false"><strong>2 · Express</strong><span>Further exit</span><small>Bonus contract</small></button></div>
+          <p id="contract-status"></p>
+        </section>
         <div id="bonus-pop" class="bonus-pop" role="status" aria-live="polite"></div>
         <div class="speed-lines" aria-hidden="true"></div>
         <div class="objective-card">
@@ -65,7 +70,7 @@
         <div class="modal-card"><div class="eyebrow">TAKE A BREATHER</div><h2 id="pause-title">No rush,<br /><em>Roco.</em></h2><p>Your shift is paused.</p><button id="resume" class="primary-button">Keep rolling <span>↗</span></button><button id="restart" class="text-button">Restart destination</button><button id="pause-garage" class="text-button">Destinations and garage</button></div>
       </section>
       <section id="finish" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="finish-title">
-        <div class="modal-card finish-card"><div id="medal-stamp" class="finish-stamp">★</div><div id="medal-label" class="eyebrow">SHIFT COMPLETE</div><h2 id="finish-title">Great work,<br /><em>little one.</em></h2><p id="unlock-message">Three orders. Three happy neighbors.</p><div class="finish-stats"><div><span>TIME</span><strong id="final-time"></strong></div><div><span>AVERAGE CARE</span><strong id="final-condition"></strong></div><div><span>POINTS</span><strong id="final-score"></strong></div></div><div id="arcade-result" class="finish-stats hidden"><div><span>DELIVERIES</span><strong id="final-deliveries"></strong></div><div><span>TIME EARNED</span><strong id="final-time-earned"></strong></div></div><p id="record-message" class="record-message"></p><button id="next-level" class="primary-button">Next destination <span>↗</span></button><button id="again" class="secondary-button">One more run ↻</button><button id="finish-garage" class="text-button">Destinations, records and garage</button><p id="save-notice" class="save-notice" role="status"></p></div>
+        <div class="modal-card finish-card"><div id="medal-stamp" class="finish-stamp">★</div><div id="medal-label" class="eyebrow">SHIFT COMPLETE</div><h2 id="finish-title">Great work,<br /><em>little one.</em></h2><p id="unlock-message">Three orders. Three happy neighbors.</p><div class="finish-stats"><div><span>TIME</span><strong id="final-time"></strong></div><div><span>AVERAGE CARE</span><strong id="final-condition"></strong></div><div><span>POINTS</span><strong id="final-score"></strong></div></div><div id="arcade-result" class="finish-stats hidden"><div><span>DELIVERIES</span><strong id="final-deliveries"></strong></div><div><span>TIME EARNED</span><strong id="final-time-earned"></strong></div></div><p id="record-message" class="record-message"></p><p id="run-advice"></p><p id="mastery-result" role="status"></p><button id="again" class="primary-button">One more run ↻</button><button id="next-level" class="secondary-button">Next destination <span>↗</span></button><button id="finish-garage" class="text-button">Destinations, records and garage</button><p id="save-notice" class="save-notice" role="status"></p></div>
       </section>
       <section id="garage" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="garage-title">
         <div class="garage-card">
@@ -75,6 +80,9 @@
           <div class="garage-section-title"><h3>Your fleet</h3><span>7 VEHICLES · 3 SERVICES</span></div>
           <div id="vehicle-list" class="vehicle-list" aria-label="Select vehicle and service"></div>
           <p id="vehicle-summary" class="vehicle-summary" role="status"></p>
+          <div class="garage-section-title"><h3>Vehicle mastery</h3><span id="mastery-title">Rookie</span></div>
+          <p class="mastery-note">Earn paints, lights, wheels and titles with this vehicle. Looks only, never extra power. Progress is saved when you finish a shift.</p>
+          <div id="cosmetic-list" class="cosmetic-list" aria-label="Customize this vehicle"></div>
           <div id="city-filters" class="city-filters" aria-label="Filter destinations"><button data-filter="all" aria-pressed="true">All · 12</button><button data-filter="city" aria-pressed="false">Cities</button><button data-filter="highway" aria-pressed="false">Highways</button></div>
           <div id="level-list" class="level-list" aria-label="Select destination"></div>
           <div class="garage-section-title"><h3>Roco's garage</h3><span>GEAR UP FOR YOUR SHIFT</span></div>

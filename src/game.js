@@ -1,5 +1,5 @@
 import { LEVELS, EQUIPMENT, PARCELS, BOOST_PADS, actorsAt, hazardBoxes, rampAt } from './levels.js';
-import { highwayX,highwayHeight,highwayStop,isHighway } from './highway.js';
+import { highwayX,highwayHeight,highwayStop,highwayFork,highwayYaw,isHighway } from './highway.js';
 import {vehicleFor,serviceFor} from './fleet.js';
 
 export const DEPOT = { x: -12, z: 8, name: 'Miga · coffee & bread' };
@@ -23,6 +23,8 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehic
     level, equipment, mode, vehicle, capacity: gear.capacity,
     timeLeft:90,timeEarned:0,deliveryDistance:0,queuedParcel:null,highwayExit:0,
     distance:0,flowTimer:0,flows:0,cleanDeliveries:0,deliveryStreak:0,
+    offerExit:0,offerBudget:40,job:'local',jobOrigin:null,contracts:0,perfectJobs:0,missedExits:0,
+    forks:0,forkIndex:-1,forkDistance:0,forkClosed:-1,corners:0,cornerTimer:0,peakCombo:1,
     phase: 'intro', stage: 'pickup', delivered: 0, elapsed: 0,
     condition: 100, battery: gear.capacity, scores: [], collisions: 0, parcelElapsed: 0,
     boostTimer: 0, boosting: false, padCooldowns: {}, boosts: 0, jumps: 0,
@@ -40,6 +42,7 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehic
     state.deliveryDistance=Math.hypot(highwayStop(0,level).x-state.x,highwayStop(0,level).z-state.z);
     state.deliveryBudget=40;
     state.lastSafe={x:state.x,z:state.z};
+    state.jobOrigin={x:state.x,z:state.z};
   }
   const service=serviceFor(state);
   state.missions=[
@@ -75,6 +78,45 @@ export function distanceToTarget(state) {
   const target = targetFor(state);
   return Math.hypot(target.x - state.x, target.z - state.z);
 }
+export function jobOffers(state) {
+  if(state.mode!=='arcade'||!isHighway(state))return [];
+  const origin=state.jobOrigin??state;
+  return ['local','express'].map((id,i)=>{
+    const stop=highwayStop(state.offerExit+i,state.level);
+    const distance=Math.hypot(stop.x-origin.x,stop.z-origin.z);
+    const service=serviceFor(state);
+    const careful=service.id!=='parcel';
+    return {id,exit:state.offerExit+i,stop,distance,
+      title:i?careful?'VIP · careful cargo':'Rush delivery':'Local · next exit',
+      budget:i?Math.ceil(distance/((LEVELS[state.level].turbo+EQUIPMENT.find((gear)=>gear.id===state.equipment).turbo)*vehicleFor(state.vehicle).turbo)*1.5+8):state.offerBudget,
+      premium:i?800:0,care:i&&careful?95:0,
+      requirement:i?careful?'95% care · +800 base points':'Beat the deadline · +800 base points':'Shorter trip · standard fare'};
+  });
+}
+export function canChooseJob(state) {
+  return state.phase==='playing'&&state.mode==='arcade'&&isHighway(state)
+    &&state.z>highwayStop(state.offerExit,state.level).z+100;
+}
+export function chooseJob(state,id) {
+  if(!['local','express'].includes(id))throw new RangeError('Unknown job offer');
+  if(!canChooseJob(state))return false;
+  const offer=jobOffers(state).find((item)=>item.id===id);
+  state.job=id;
+  state.highwayExit=offer.exit;
+  state.deliveryDistance=offer.distance;
+  state.deliveryBudget=offer.budget;
+  return true;
+}
+function dispatchHighway(state) {
+  state.offerExit=state.highwayExit;
+  state.job='local';
+  state.jobOrigin={x:state.x,z:state.z};
+  state.condition=100;
+  state.parcelElapsed=0;
+  state.deliveryDistance=distanceToTarget(state);
+  state.deliveryBudget=20+state.deliveryDistance/baseSpeedFor(state)*2.2;
+  state.offerBudget=state.deliveryBudget;
+}
 export function interactionRadiusFor(state) {return isHighway(state)?8:INTERACTION_RADIUS;}
 export function canInteract(state) {
   const floor=isHighway(state)?highwayHeight(state.z,state.level):0;
@@ -105,7 +147,14 @@ export function interact(state, doubleOrder=false) {
   state.deliveryStreak+=1;
   const streak=state.mode==='arcade'?Math.min(300,(state.deliveryStreak-1)*50):0;
   const service=serviceFor(state);
-  const bonus=award(state,service.base+Math.round(state.condition*service.care)+tip+streak,seconds?`${service.delivered} · +${seconds}s`:service.delivered,true);
+  const contract=state.job==='express'&&isHighway(state)&&state.mode==='arcade';
+  const offer=contract?jobOffers(state)[1]:null;
+  const premium=offer&&(offer.care?state.condition>=offer.care:state.parcelElapsed<=offer.budget)?offer.premium:0;
+  if(premium)state.contracts+=1;
+  const perfect=state.condition>=95&&tip>0;
+  if(perfect)state.perfectJobs+=1;
+  const label=premium?'CONTRACT COMPLETE':perfect?'PERFECT SERVICE':service.delivered;
+  const bonus=award(state,service.base+Math.round(state.condition*service.care)+tip+streak+premium,seconds?`${label} · +${seconds}s`:label,true);
   state.scores.push(Math.round(state.condition));
   state.delivered += 1;
   if(state.condition>=90) state.cleanDeliveries+=1;
@@ -114,7 +163,7 @@ export function interact(state, doubleOrder=false) {
   state.happy = 2.5;
   if (state.mode!=='arcade'&&state.delivered === STOPS.length) {
     state.phase = 'finished';
-    return { type: 'finished', stop, bonus,bonuses };
+    return { type: 'finished', stop, bonus,bonuses,perfect,premium };
   }
   if(state.queuedParcel) {
     Object.assign(state,state.queuedParcel);
@@ -122,15 +171,11 @@ export function interact(state, doubleOrder=false) {
     return {type:'delivered',stop,bonus,bonuses,seconds,nextDelivery:true};
   }
   if(isHighway(state)) {
-    state.condition=100;
-    state.parcelElapsed=0;
-    const next=orderFor(state).stop;
-    state.deliveryDistance=Math.hypot(next.x-state.x,next.z-state.z);
-    state.deliveryBudget=20+state.deliveryDistance/baseSpeedFor(state)*2.2;
-    return {type:'delivered',stop,bonus,bonuses,seconds,nextDelivery:true,express:true};
+    dispatchHighway(state);
+    return {type:'delivered',stop,bonus,bonuses,seconds,nextDelivery:true,express:true,perfect,premium};
   }
   state.stage = 'pickup';
-  return { type: 'delivered', stop, bonus,bonuses, seconds };
+  return { type: 'delivered', stop, bonus,bonuses, seconds,perfect,premium };
 }
 
 function updateMissions(state) {
@@ -152,6 +197,7 @@ function award(state,amount,label,grow=false) {
   state.points+=points;
   const combo=state.combo;
   if(grow) state.combo=Math.min(5,state.combo+1);
+  state.peakCombo=Math.max(state.peakCombo,state.combo);
   state.comboTimer=10;
   return {points,label,combo};
 }
@@ -199,13 +245,12 @@ function advance(state, input, dt, obstacles) {
   state.elapsed += dt;
   if(isHighway(state)&&state.z<highwayStop(state.highwayExit,state.level).z-90) {
     state.highwayExit+=1;
+    state.missedExits+=1;
     state.queuedParcel=null;
     state.condition=100;
     state.parcelElapsed=0;
     state.deliveryStreak=0;
-    const next=highwayStop(state.highwayExit,state.level);
-    state.deliveryDistance=Math.hypot(next.x-state.x,next.z-state.z);
-    state.deliveryBudget=20+state.deliveryDistance/baseSpeedFor(state)*2.2;
+    dispatchHighway(state);
     event.missedExit=true;
   }
   state.comboTimer=Math.max(0,state.comboTimer-dt);
@@ -307,6 +352,30 @@ function advance(state, input, dt, obstacles) {
     if(state.flowTimer>=2.5) {
       state.flowTimer=0;state.flows+=1;
       event.bonuses.push(award(state,100,'SPEED FLOW',true));
+    }
+    const yaw=highwayYaw(state.z,state.level);
+    const aligned=velocity>base*.85&&(-state.vx*Math.sin(yaw)-state.vz*Math.cos(yaw))/velocity>.985;
+    const curved=Math.abs(highwayYaw(state.z-20,state.level)-highwayYaw(state.z+20,state.level))>.012;
+    state.cornerTimer=aligned&&curved&&grounded&&!event.hopped&&Math.abs(state.x-highwayX(state.z,state.level))<3&&!hit
+      ?state.cornerTimer+dt:0;
+    if(state.cornerTimer>=3) {
+      state.cornerTimer=0;state.corners+=1;
+      state.battery=Math.min(state.capacity,state.battery+12);
+      event.bonuses.push(award(state,150,'CLEAN CORNER',true));
+    }
+    const fork=highwayFork(state.z,state.level);
+    if(fork.index!==state.forkIndex) {state.forkIndex=fork.index;state.forkDistance=0;}
+    if(state.z<=fork.start&&state.z>=fork.end&&fork.index>state.forkClosed) {
+      const onLine=Math.abs(state.x-fork.x)<5&&state.vz<-base*.7&&!hit&&Math.abs(state.y-after.height)<.3;
+      state.forkDistance=onLine?state.forkDistance+Math.max(0,startZ-state.z):0;
+      if(state.z<=fork.end+3) {
+        state.forkClosed=fork.index;
+        if(state.forkDistance>=85) {
+          state.forks+=1;state.boostTimer=2.4;
+          state.battery=Math.min(state.capacity,state.battery+25);
+          event.bonuses.push(award(state,300,'TURBO FORK',true));
+        }
+      }
     }
   }
   if (before.ramp && !after.ramp && before.progress > 0.75 && grounded && !event.hopped

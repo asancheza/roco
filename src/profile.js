@@ -1,12 +1,13 @@
 import { LEVELS, EQUIPMENT } from './levels.js';
 import { resultFor } from './game.js';
 import {VEHICLES} from './fleet.js';
+import {validMasteryBank,recordMastery} from './mastery.js';
 
 export const PROFILE_KEY = 'roco-progress-v1';
 export const MEDALS = { none: 'No medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 const ranks = ['none', 'bronze', 'silver', 'gold'];
 export function emptyProfile() {
-  return { version: 1, unlocked: 0, equipment: 'balanced', vehicle:'roco',fleet:{},...emptyBank() };
+  return { version: 1, unlocked: 0, equipment: 'balanced', vehicle:'roco',fleet:{},mastery:{},...emptyBank() };
 }
 function emptyBank() {return {records:Array(LEVELS.length).fill(null),arcadeRecords:Array(LEVELS.length).fill(null),ghosts:Array(LEVELS.length).fill(null)};}
 const noRecords=Object.freeze(Array(LEVELS.length).fill(null));
@@ -40,6 +41,7 @@ export function readProfile(storage) {
   if (!profile || profile.version !== 1 || !Number.isInteger(profile.unlocked) || profile.unlocked < 0 || profile.unlocked >= LEVELS.length
     || !EQUIPMENT.some((item) => item.id === profile.equipment && item.unlock <= profile.unlocked)
     || profile.vehicle!==undefined&&!VEHICLES.some((item)=>item.id===profile.vehicle)
+    || profile.mastery!==undefined&&!validMasteryBank(profile.mastery)
     || profile.fleet!==undefined&&(!profile.fleet||typeof profile.fleet!=='object'||Array.isArray(profile.fleet)
       ||Object.entries(profile.fleet).some(([id,bank])=>!VEHICLES.some((item)=>item.id===id&&id!=='roco')||!validBank(bank)))
     || !Array.isArray(profile.records) || ![3,6,LEVELS.length].includes(profile.records.length)
@@ -53,6 +55,7 @@ export function readProfile(storage) {
   profile.ghosts??=Array(LEVELS.length).fill(null);
   profile.vehicle??='roco';
   profile.fleet??={};
+  profile.mastery??={};
   return profile;
 }
 export function writeProfile(storage, profile) {
@@ -74,6 +77,6 @@ export function recordRun(profile, state) {
     medal: previous && ranks.indexOf(previous.medal) > ranks.indexOf(result.medal) ? previous.medal : result.medal,
     ...(arcade?{delivered:Math.max(previous?.delivered??0,state.delivered)}:{}),
   };
-  return { ...profile,...(vehicle==='roco'?{[key]:records}:{fleet:{...profile.fleet,[vehicle]:{...bank,[key]:records}}}),
+  return { ...profile,mastery:recordMastery(profile,{...state,vehicle}),...(vehicle==='roco'?{[key]:records}:{fleet:{...profile.fleet,[vehicle]:{...bank,[key]:records}}}),
     unlocked: state.delivered>=3?Math.max(profile.unlocked, Math.min(LEVELS.length - 1, state.level + 1)):profile.unlocked };
 }

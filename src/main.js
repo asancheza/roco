@@ -1,12 +1,14 @@
 import './style.css';
 import * as THREE from 'three';
 import { createWorld } from './world.js';
-import { STOPS, depotFor, stopForIndex, newGame, orderFor, targetFor, distanceToTarget, interact, resetPosition, step, resultFor, formatTime, canInteract } from './game.js';
+import { STOPS, depotFor, stopForIndex, newGame, orderFor, targetFor, distanceToTarget, interact, resetPosition, step, resultFor, formatTime, canInteract,jobOffers,canChooseJob,chooseJob } from './game.js';
 import { LEVELS, EQUIPMENT, BOOST_PADS, RAMPS, actorsAt, hazardBoxes } from './levels.js';
 import { emptyProfile, readProfile, writeProfile, recordRun, recordsFor,ghostFor,saveGhost,MEDALS } from './profile.js';
-import {highwayX,highwayYaw,highwayHeight,highwayStop,highwayRoute,HIGHWAY_ROUTES,isHighway} from './highway.js';
+import {highwayX,highwayYaw,highwayHeight,highwayStop,highwayFork,highwayRoute,HIGHWAY_ROUTES,isHighway} from './highway.js';
 import {newReplay,captureReplay,replayAt} from './replay.js';
 import {VEHICLES,vehicleFor,serviceFor} from './fleet.js';
+import {COSMETICS,masteryFor,masteryTitle,unlockedCosmetic,equipCosmetic,runAdvice} from './mastery.js';
+import {createDrivingAudio} from './driving-audio.js';
 
 const $ = (id) => document.getElementById(id);
 let profile = emptyProfile();
@@ -26,7 +28,12 @@ const requestedCity=citySlugs.indexOf(new URLSearchParams(location.search).get('
 if(requestedCity>=0) selectedLevel=requestedCity;
 const requestedVehicle=new URLSearchParams(location.search).get('vehicle');
 if(VEHICLES.some((vehicle)=>vehicle.id===requestedVehicle))profile.vehicle=requestedVehicle;
-let state = newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle);
+function freshRun() {
+  const run=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle);
+  const {paint,lights,wheels}=masteryFor(profile,profile.vehicle);
+  return {...run,cosmetics:{paint,lights,wheels}};
+}
+let state = freshRun();
 let world;
 let replay;
 let cityFilter='all';
@@ -35,6 +42,8 @@ let toastUntil = 0;
 let bonusUntil=0;
 let soundEnabled = false;
 let audio;
+let drivingAudio;
+let celebrationUntil=0;
 let lastFrame = 0;
 let cameraReady = false;
 let dragging = null;
@@ -69,7 +78,7 @@ function showBonus(bonus) {
 function beep(kind = 'pickup') {
   if (!soundEnabled || !audio) return;
   const now = audio.currentTime;
-  const notes = kind === 'hit' ? [140, 90] : kind === 'hop' ? [380, 600] : kind === 'boost' ? [300,600,900] : kind === 'pickup' ? [440, 554, 660] : [523, 659, 784, 1047];
+  const notes = kind === 'hit' ? [140, 90] : kind === 'hop' ? [380, 600] : kind === 'boost' ? [300,600,900] : kind==='perfect'?[659,784,988,1318,1568]:kind==='flow'?[659,988]:kind === 'pickup' ? [440, 554, 660] : [523, 659, 784, 1047];
   notes.forEach((frequency, index) => {
     const oscillator = audio.createOscillator();
     const gain = audio.createGain();
@@ -81,6 +90,7 @@ function beep(kind = 'pickup') {
     oscillator.connect(gain).connect(audio.destination);
     oscillator.start(now + index * 0.08);
     oscillator.stop(now + index * 0.08 + 0.2);
+    oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
   });
 }
 function persist() {
@@ -107,6 +117,14 @@ function renderGarage() {
   $('vehicle-list').innerHTML=VEHICLES.map((vehicle)=>`<button class="vehicle-card" data-vehicle="${vehicle.id}" aria-pressed="${vehicle.id===profile.vehicle}"><img src="../images/vehicle-${vehicle.id}.png" width="720" height="440" alt="" /><strong>${vehicle.name}</strong><span>${serviceFor({vehicle:vehicle.id}).name}</span></button>`).join('');
   const vehicle=vehicleFor(profile.vehicle);
   $('vehicle-summary').textContent=`${vehicle.description} Speed ${Math.round(vehicle.speed*100)}% · Agility ${Math.round(vehicle.handling*100)}% · Impact damage ${Math.round(vehicle.protection*100)}%. Baseline: Roco = 100%. Separate records for each vehicle and mode.`;
+  const mastery=masteryFor(profile,profile.vehicle);
+  $('mastery-title').textContent=`${masteryTitle(mastery)} · ${mastery.deliveries} jobs · ${mastery.runs} shifts`;
+  const challenges={deliveries:'completed jobs',clean:'jobs at 90% care',flows:'Speed Flows',forks:'turbo forks'};
+  $('cosmetic-list').innerHTML=COSMETICS.map((item)=>{
+    const unlocked=unlockedCosmetic(mastery,item);
+    const selected=item.slot==='paint'?mastery.paint===item.id:mastery[item.slot];
+    return `<button class="cosmetic-card" data-cosmetic="${item.id}" aria-pressed="${selected}" ${unlocked?'':'disabled'}><strong>${item.name}</strong><span>${unlocked?'Cosmetic only · '+(selected?'equipped':'equip'):`${Math.min(item.target,mastery[item.stat])} / ${item.target} ${challenges[item.stat]}`}</span></button>`;
+  }).join('');
   $('route-mode-description').textContent=`No countdown. Three ${service.plural} at your own pace.`;
   $('arcade-mode-description').textContent=`Every ${service.unit} adds time. Streaks, goals and your personal-best ghost on highways.`;
   $('start-run').innerHTML=`${service.id==='passenger'?'Pick up passengers':service.id==='moving'?'Start moving':"Let's deliver"} <span>↗</span>`;
@@ -125,7 +143,7 @@ function renderGarage() {
   $('city-name').textContent=level.city;
   $('city-time').textContent=level.time;
   const phase=state.phase;
-  state=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle);
+  state=freshRun();
   state.phase=phase;
   if(world) world.configure(selectedLevel,selectedMode);
 }
@@ -133,7 +151,7 @@ function openGarage() {
   if(state.phase==='playing') return;
   keys.clear();
   jumpRequested=false;
-  state=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle);
+  state=freshRun();
   state.phase='menu';
   $('garage').classList.remove('hidden');
   $('finish').classList.add('hidden');
@@ -155,7 +173,7 @@ function closeGarage() {
   $('start').focus();
 }
 function start() {
-  state = newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle);
+  state = freshRun();
   replay=isHighway(state)&&selectedMode==='arcade'?newReplay(state):null;
   world.configure(selectedLevel,selectedMode);
   state.phase = 'playing';
@@ -169,7 +187,11 @@ function start() {
   $('hud').classList.remove('hidden');
   $('turn-goals').open=viewportWidth>600;
   $('pause').classList.remove('hidden');
+  $('pause').setAttribute('aria-label','Pause game');
+  document.body.classList.remove('perfect-service');
+  celebrationUntil=0;
   document.body.classList.add('playing');
+  document.body.classList.toggle('highway-run',isHighway(state));
   cameraYaw = 0.58;
   cameraReady = false;
   toast(`${LEVELS[state.level].name}: ${LEVELS[state.level].subtitle}`);
@@ -192,14 +214,25 @@ function pause() {
   dragging = null;
   if (paused) $('resume').focus();
   else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  if(paused)drivingAudio?.silence();
+}
+function acceptJob(id) {
+  if(!chooseJob(state,id))return;
+  beep('pickup');
+  updateUI();
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
 }
 function action(doubleOrder=false) {
   const event = interact(state,doubleOrder);
   if (!event) return;
-  world.celebrate(state.x, state.z);
-  beep(event.type);
-  showBonus(event.bonus);
+  world.celebrate(state.x, state.z,state.y);
+  beep(event.perfect?'perfect':event.type);
+  if(event.perfect) {
+    celebrationUntil=performance.now()+900;
+    document.body.classList.add('perfect-service');
+  }
   for(const bonus of event.bonuses??[]) {showBonus(bonus);toast(`${bonus.label}: +${bonus.points} points`);}
+  showBonus(event.bonus);
   const service=serviceFor(state);
   if (event.type === 'pickup') toast(state.queuedParcel?'Double order! Two stops without returning to Miga.':service.id==='passenger'?`${event.stop.customer} is on board. ${event.parcel.hint}`:service.id==='moving'?`Furniture loaded! ${event.parcel.hint}`:`${event.parcel.name} for ${event.stop.customer}. ${event.parcel.hint}`);
   else if (event.type === 'delivered') toast(`${service.delivered}. ${event.seconds?'+'+event.seconds+' seconds. ':''}${event.express?'Next exit!':event.nextDelivery?'Head to the second stop.':'Return to the pickup point for your next job.'}`);
@@ -211,7 +244,10 @@ function finishTurn() {
     const arcade=state.mode==='arcade';
     const service=serviceFor(state);
     const previous=recordsFor(profile,state.mode,state.vehicle)[state.level];
+    const oldMastery=masteryFor(profile,state.vehicle);
     profile=recordRun(profile,state);
+    const mastery=masteryFor(profile,state.vehicle);
+    const unlocks=COSMETICS.filter((item)=>unlockedCosmetic(mastery,item)&&!unlockedCosmetic(oldMastery,item));
     if(arcade&&isHighway(state)&&replay?.samples.length>=2&&(!previous||result.score>=previous.score)) {
       saveGhost(profile,state,replay.samples);
     }
@@ -229,14 +265,20 @@ function finishTurn() {
       ? `${LEVELS[state.level+1].name} is waiting. ${state.level===0?'Sport motor and XL battery are now available in the garage.':state.level===1?'Pro suspension is now available in the garage.':'Keep the streak going!'}`
       : 'From Gran Vía to the northern lights. The whole world knows Roco!';
     $('record-message').textContent=!previous||result.score>previous.score?`New record with ${vehicleFor(state.vehicle).name}!`:`Your record: ${previous.score.toLocaleString('en-US')} points${arcade?' · '+previous.delivered+' '+(previous.delivered===1?service.unit:service.plural):' · best time '+formatTime(recordsFor(profile,state.mode,state.vehicle)[state.level].time)}`;
+    $('run-advice').textContent=`${previous&&result.score<=previous.score?`${(previous.score-result.score+1).toLocaleString('en-US')} points from a new best. `:''}${runAdvice(state)}`;
+    $('mastery-result').textContent=unlocks.length?`Unlocked: ${unlocks.map((item)=>item.name).join(' · ')}. Equip in the garage!`
+      :`${masteryTitle(mastery)} · ${mastery.deliveries} lifetime jobs with ${vehicleFor(state.vehicle).name}.`;
+    $('again').className='primary-button';
+    $('next-level').className='secondary-button';
     $('save-notice').textContent=storageError||'Your record and medal have been saved in this browser.';
     $('next-level').classList.toggle('hidden',state.level===LEVELS.length-1);
     $('finish').classList.remove('hidden');
-    (state.level<LEVELS.length-1?$('next-level'):$('again')).focus();
+    $('again').focus();
     $('interaction').classList.add('hidden');
     keys.clear();
     jumpRequested=false;
     document.body.classList.remove('boosting');
+    drivingAudio?.silence();
 }
 function updateUI() {
   const parcel = orderFor(state);
@@ -267,6 +309,27 @@ function updateUI() {
   $('turbo-label').textContent=state.boostTimer>0?`SUPER ${state.boostTimer.toFixed(1)}s`:'TURBO';
   document.body.classList.toggle('boosting',state.boosting&&state.phase==='playing');
   $('arcade-points').textContent=state.points.toLocaleString('en-US');
+  const best=recordsFor(profile,state.mode,state.vehicle)[state.level]?.score;
+  const hasBest=best!==undefined;
+  const current=arcade?state.points:resultFor(state).score;
+  const target=best??([500,1000,2500,5000,10000].find((goal)=>goal>current)??(Math.floor(current/5000)+1)*5000);
+  $('record-chase').textContent=hasBest&&current>best?`PERSONAL BEST +${(current-best).toLocaleString('en-US')}`
+    :`${Math.max(0,target-current+(hasBest?1:0)).toLocaleString('en-US')} TO ${hasBest?'YOUR BEST':'NEXT MILESTONE'}${arcade?'':' · PROJECTED'}`;
+  const offers=jobOffers(state),choosing=canChooseJob(state);
+  $('job-board').classList.toggle('hidden',!offers.length||state.phase==='finished');
+  if(offers.length) {
+    $('job-board-label').textContent=choosing?'CHOOSE YOUR JOB · 1 / 2':'JOB LOCKED · TAKE YOUR EXIT';
+    for(const [i,offer] of offers.entries()) {
+      const button=$(`job-${i}`);
+      button.disabled=!choosing;
+      button.setAttribute('aria-pressed',String(state.job===offer.id));
+      button.querySelector('strong').textContent=`${i+1} · ${offer.title}`;
+      button.querySelector('span').textContent=`Exit ${offer.exit+1} · ${Math.round(Math.max(0,state.z-offer.stop.z))} m${offer.premium?' · +800 base':''}`;
+      button.querySelector('small').textContent=offer.requirement;
+    }
+    const offer=offers[state.job==='express'?1:0];
+    $('contract-status').textContent=state.job==='express'?offer.care?`VIP CONTRACT · KEEP ${offer.care}% CARE`:`RUSH · ${Math.max(0,Math.ceil(offer.budget-state.parcelElapsed))}s · 800 × COMBO`:'LOCAL JOB · SWITCH TO EXPRESS BEFORE THE EXIT';
+  }
   $('combo-pill').textContent=`×${state.combo}`;
   $('combo-fill').style.width=`${state.comboTimer*10}%`;
   const remaining=Math.max(0,Math.ceil(state.deliveryBudget-state.parcelElapsed));
@@ -276,6 +339,9 @@ function updateUI() {
   $('turn-goals').classList.toggle('hidden',!arcade);
   $('flow-status').textContent=express?`SPEED FLOW · ${state.flows} · STREAK ${state.deliveryStreak}`:'SHIFT GOALS';
   $('flow-fill').style.width=`${express?state.flowTimer/2.5*100:0}%`;
+  const fork=express?highwayFork(state.z,state.level):null;
+  $('driving-line').textContent=express?fork.progress>0&&fork.progress<1?`CYAN FORK · ${Math.min(100,Math.round(state.forkDistance/85*100))}% LINE`:`${state.corners} clean corners · ${state.forks} turbo forks`:'Clean turns protect your cargo and combo';
+  document.body.style.setProperty('--flow-level',String(Math.min(1,Math.hypot(state.vx,state.vz)/35)));
   for(const [i,mission] of state.missions.entries()) {
     const item=$(`goal-${i}`);
     const value=mission.id==='distance'?`${(mission.value/1000).toFixed(1)} / 1.5 km`:`${mission.value} / ${mission.target}`;
@@ -303,6 +369,17 @@ function drawMap() {
       if(i===0)map.moveTo(x,y);else map.lineTo(x,y);
     }
     map.stroke();
+    map.strokeStyle='#83dfed';map.lineWidth=4;
+    const firstFork=highwayFork(state.z,state.level);
+    if(state.mode==='arcade')for(let index=firstFork.index;index<=firstFork.index+1;index++) {
+      const start=highwayStop(index,state.level).z+160;
+      map.beginPath();
+      for(let i=0;i<=24;i++) {
+        const z=start-i*5,[x,y]=toMap(highwayFork(z,state.level).x,z);
+        if(i===0)map.moveTo(x,y);else map.lineTo(x,y);
+      }
+      map.stroke();
+    }
     const stop=highwayStop(state.highwayExit,state.level);
     const [x,y]=toMap(stop.x,stop.z);
     map.fillStyle='#b7ee79';map.beginPath();map.arc(Math.max(15,Math.min(285,x)),Math.max(20,y),8,0,Math.PI*2);map.fill();
@@ -373,8 +450,10 @@ function drawMap() {
   map.fillStyle='#698371'; map.font='600 13px system-ui'; map.fillText('N',142,22);
 }
 function resize() {
+  const wasNarrow=viewportWidth<=600;
   viewportWidth = innerWidth;
   viewportHeight = innerHeight;
+  if(viewportWidth<=600&&!wasNarrow)$('turn-goals').open=false;
   world.renderer.setSize(viewportWidth, viewportHeight);
   world.camera.aspect = viewportWidth / viewportHeight;
   world.camera.updateProjectionMatrix();
@@ -406,7 +485,7 @@ function moveCamera(dt, time) {
     lookAt.lerp(lookGoal, reducedMotion ? 1 : 1 - Math.exp(-9 * dt));
   }
   world.camera.lookAt(lookAt);
-  const fov=(isHighway(state)?60:42)+(!reducedMotion&&state.boosting&&state.phase==='playing'?4:0);
+  const fov=(isHighway(state)?60:42)+(!reducedMotion&&state.phase==='playing'?(state.boosting?5:0)+Math.min(2,state.combo*.4):0);
   world.camera.fov+=(fov-world.camera.fov)*(1-Math.exp(-4*dt));
   world.camera.updateProjectionMatrix();
   world.updateOcclusion(intro ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(state.x, 1.3 + state.y, state.z), world.camera.position, dt);
@@ -440,7 +519,11 @@ function frame(timestamp) {
     if (event.hopped) beep('hop');
     if (event.pad) {beep('boost');toast('SUPERBOOST! 2.4 seconds of extra speed and a battery top-up.');}
     if (event.ramp) {beep('hop');toast('Airborne! A shortcut with style.');}
-    for(const bonus of event.bonuses) showBonus(bonus);
+    for(const bonus of event.bonuses) {
+      showBonus(bonus);
+      if(bonus.label==='TURBO FORK') {beep('boost');world.celebrate(state.x,state.z,state.y);}
+      else if(bonus.label==='SPEED FLOW'||bonus.label==='CLEAN CORNER')beep('flow');
+    }
     if(replay)captureReplay(replay,state);
     if(event.missedExit) toast('Missed exit. Keep going to the next one!');
     if(event.expired) finishTurn();
@@ -457,6 +540,7 @@ function frame(timestamp) {
   $('ghost-status').textContent=ghost?`YOUR BEST · ${ghost.z>=state.z?'YOU LEAD BY':'GHOST LEADS BY'} ${Math.round(Math.abs(ghost.z-state.z))} m`
     :trace?'Ghost: best run complete':'Set a record with this vehicle to unlock your ghost';
   world.renderer.render(world.scene, world.camera);
+  drivingAudio?.update(state,soundEnabled);
   if (!['intro','menu'].includes(state.phase)) {
     updateUI();
     const inFront = screen.z < 1;
@@ -468,6 +552,7 @@ function frame(timestamp) {
   }
   if (timestamp > toastUntil) $('toast').classList.remove('visible');
   if(timestamp>bonusUntil) $('bonus-pop').classList.remove('visible');
+  if(timestamp>celebrationUntil)document.body.classList.remove('perfect-service');
   requestAnimationFrame(frame);
 }
 
@@ -517,12 +602,22 @@ $('resume').addEventListener('click', pause);
 $('pause').addEventListener('click', pause);
 $('touch-interact').addEventListener('click',()=>action());
 $('double-order').addEventListener('click',()=>action(true));
+$('job-0').addEventListener('click',()=>acceptJob('local'));
+$('job-1').addEventListener('click',()=>acceptJob('express'));
+$('cosmetic-list').addEventListener('click',(event)=>{
+  const button=event.target.closest('[data-cosmetic]');
+  if(!button||button.disabled)return;
+  profile=equipCosmetic(profile,profile.vehicle,button.dataset.cosmetic);
+  persist();renderGarage();
+  $('cosmetic-list').querySelector(`[data-cosmetic="${button.dataset.cosmetic}"]`).focus({preventScroll:true});
+});
 $('reload').addEventListener('click', () => location.reload());
 $('sound').addEventListener('click', async () => {
   try {
-    if (!audio) audio = new AudioContext();
+    if (!audio) {audio = new AudioContext();drivingAudio=createDrivingAudio(audio);}
     if (audio.state === 'suspended') await audio.resume();
     soundEnabled = !soundEnabled;
+    if(!soundEnabled)drivingAudio.silence();
     $('sound-label').textContent = soundEnabled ? 'ON' : 'OFF';
     $('sound').setAttribute('aria-label', soundEnabled ? 'Mute sound' : 'Enable sound');
     $('sound').setAttribute('aria-pressed', String(soundEnabled));
@@ -532,7 +627,7 @@ $('sound').addEventListener('click', async () => {
     toast('Sound could not be enabled in this browser.');
   }
 });
-const handled = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','KeyF','KeyG','KeyR','KeyQ','KeyE','Escape']);
+const handled = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','KeyF','KeyG','KeyR','KeyQ','KeyE','Escape','Digit1','Digit2']);
 window.addEventListener('keydown', (event) => {
   if (!handled.has(event.code) || event.target.closest('input, textarea, select')) return;
   if (event.code === 'Space' && event.target.closest('button, a')) return;
@@ -540,6 +635,7 @@ window.addEventListener('keydown', (event) => {
     if(event.code==='Escape') {event.preventDefault();closeGarage();}
     return;
   }
+  if(state.phase==='finished'&&event.code==='KeyR'&&!event.repeat){event.preventDefault();start();return;}
   if (state.phase === 'intro' || state.phase === 'finished') return;
   event.preventDefault();
   if (event.code === 'Escape' && !event.repeat) { pause(); return; }
@@ -547,6 +643,7 @@ window.addEventListener('keydown', (event) => {
   keys.add(event.code);
   if (event.code === 'Space' && !event.repeat) jumpRequested = true;
   if (event.repeat) return;
+  if(event.code==='Digit1'||event.code==='Digit2')acceptJob(event.code==='Digit1'?'local':'express');
   if (event.code === 'KeyF') action();
   if (event.code === 'KeyG'&&state.stage==='pickup'&&serviceFor(state).id==='parcel') action(true);
   if (event.code === 'KeyR') { resetPosition(state); toast('Back on the road. Keep going!'); }

@@ -7,6 +7,7 @@ import {createHighway} from './highway-world.js';
 import {isHighway,highwayHeight} from './highway.js';
 import {vehicleFor,serviceFor} from './fleet.js';
 import {createVehicleModel} from './fleet-world.js';
+import {COSMETICS} from './mastery.js';
 
 const palette = {
   cream: 0xf6eedb, peach: 0xe7ab87, salmon: 0xd88e78, blue: 0x8dbdc7,
@@ -357,6 +358,38 @@ export function createWorld(canvas) {
       models.set(id,model);
     }
     return models.get(id);
+  }
+  function customize(model,state) {
+    if(!model.trim) {
+      const paint=[],hubs=[];
+      model.body.traverse((object)=>{
+        if(!object.isMesh)return;
+        const color=object.material.color?.getHex();
+        if(color===vehicleFor(state.vehicle).color)paint.push(object);
+      });
+      for(const {wheel} of model.wheels)wheel.traverse((object)=>{
+        if(object.isMesh&&[0xb7c5c8,0xc6cebd].includes(object.material.color?.getHex()))hubs.push(object);
+      });
+      for(const object of [...paint,...hubs]) {
+        object.material=object.material.clone();
+        object.userData.factoryColor=object.material.color.getHex();
+      }
+      const glow=new THREE.Mesh(new THREE.RingGeometry(.5,1.3,32),new THREE.MeshBasicMaterial({color:0x83dfed,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide}));
+      glow.rotation.x=-Math.PI/2;glow.position.y=.02;
+      glow.scale.set(1,state.vehicle==='truck'?1.7:1.2,1);
+      model.group.add(glow);
+      model.trim={paint,hubs,glow,key:''};
+    }
+    const look=state.cosmetics??{paint:'stock',lights:false,wheels:false};
+    const key=`${look.paint}:${look.lights}:${look.wheels}:${state.equipment}`;
+    if(model.trim.key===key)return;
+    model.trim.key=key;
+    const color=COSMETICS.find((item)=>item.id===look.paint)?.color;
+    for(const object of model.trim.paint)object.material.color.setHex(color??(state.vehicle==='roco'
+      ?state.equipment==='sport'?0xeac09b:state.equipment==='battery'?0xb3cfda:state.equipment==='suspension'?0xc5b6d7:0xd7e9ae
+      :object.userData.factoryColor));
+    for(const object of model.trim.hubs)object.material.color.setHex(look.wheels?0xf6cb72:object.userData.factoryColor);
+    model.trim.glow.visible=look.lights;
   }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), new THREE.MeshBasicMaterial({ color: 0x42594e, transparent: true, opacity: 0.14, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
@@ -804,10 +837,10 @@ export function createWorld(canvas) {
       }
     }
   }
-  function celebrate(x, z) {
+  function celebrate(x, z, y=0) {
     particles.forEach((p, i) => {
       p.life = 1 + (i % 8) * 0.1;
-      p.object.position.set(x, 1.8, z);
+      p.object.position.set(x, y+1.8, z);
       p.object.visible = true;
       const angle = i * 2.4;
       p.velocity.set(Math.cos(angle) * (2 + i % 3), 3 + i % 5, Math.sin(angle) * (2 + i % 3));
@@ -822,6 +855,7 @@ export function createWorld(canvas) {
       sun.target.position.set(state.x,0,state.z-70);
     }
     const model=modelFor(state.vehicle),vehicle=vehicleFor(state.vehicle);
+    customize(model,state);
     for(const [id,item] of models)item.group.visible=id===state.vehicle;
     model.group.position.set(state.x, state.y + 0.15, state.z);
     model.group.rotation.y = state.heading;
@@ -847,7 +881,6 @@ export function createWorld(canvas) {
     cargo.rotation.z=state.turn*0.07;
     const parcel=orderFor(state);
     cargoSigns.forEach(({type,sign})=>{sign.visible=type===parcel.type;});
-    shell.material.color.setHex(state.equipment==='sport'?0xeac09b:state.equipment==='battery'?0xb3cfda:state.equipment==='suspension'?0xc5b6d7:0xd7e9ae);
     shadow.position.set(state.x, floor+0.16, state.z);
     shadow.scale.setScalar(vehicle.radius/.72*(1 + (state.y-floor) * 0.14));
     shadow.material.opacity = Math.max(0.04, 0.14 - (state.y-floor) * 0.04);

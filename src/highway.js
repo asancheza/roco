@@ -27,6 +27,12 @@ export function highwayStop(index,level=5) {
   const side=index%2===0?1:-1;
   return {x:highwayX(z,level)+side*34,z,side,name:`Exit ${String(index+1).padStart(2,'0')} · ${highwayRoute(level).stops[index%3]}`};
 }
+export function highwayFork(z,level=5) {
+  const index=Math.max(0,Math.floor((-z-20)/HIGHWAY_EXIT_SPACING));
+  const stop=highwayStop(index,level),start=stop.z+160,end=stop.z+40;
+  const progress=Math.max(0,Math.min(1,(start-z)/(start-end)));
+  return {index,start,end,progress,side:stop.side,x:highwayX(z,level)+stop.side*30*Math.sin(progress*Math.PI)**2};
+}
 export function isHighway(state) {
   return Boolean(highwayRoute(state.level))&&(state.level>5||state.mode==='arcade');
 }

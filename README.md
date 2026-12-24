@@ -6,6 +6,18 @@ Arcade 3D de transporte con siete vehículos originales: Roco, bici cargo, moto 
 
 The website and in-game UI are in English, including menus, controls, accessibility labels, shift results and error messages. Local place names keep their original spelling. Existing saved progress, records and ghosts are preserved.
 
+## One more run
+
+Highway Time Attack offers two jobs without stopping: **1 / Local** takes the next exit; **2 / Express** skips to a further exit for an optional 800-base-point contract premium, multiplied by your combo. Rush deliveries must beat their displayed deadline; passenger and moving contracts need at least 95% care. Switching closes 100 units before the local exit and never resets cargo condition, elapsed job time or the original Local tip budget. Failing the premium condition still allows a standard fare on arrival. Ordinary completed jobs still add 10–25 seconds.
+
+Optional **cyan turbo forks** are driveable side routes, not obstacles. Follow at least 85 units of their 120-unit line at speed for 300 base points, 25 battery and 2.4 seconds of superboost. Each fork pays once. Accurate fast cornering on the main road earns 150 base points and 12 battery; the original road stays open. Neither challenge runs during pause.
+
+Each vehicle earns its own **mastery** when a shift finishes: Ocean paint at 3 completed jobs, Sunset paint at 5 jobs with at least 90% care, Aurora lights at 3 Speed Flows and Gold wheels at 1 turbo fork. Titles progress from Rookie to Local hero, Road artist and Flow master. Cosmetics never change physics, fares or equipment. Select them in the garage; all vehicles remain available. Existing saves migrate without changing records or ghosts.
+
+The HUD shows points remaining to the vehicle's personal best (or score milestones for a first run); Free ride explicitly labels its score as projected. Results include a driving tip and newly unlocked cosmetics. **One more run** is the focused primary action; **R** also immediately retries the same vehicle, mode and destination. Optional locally generated engine, wind and combo-driven music start only after enabling sound and fall silent on pause, mute or shift end. No external audio, analytics or accounts.
+
+`npm run smoke:loop` drives an Express contract and a turbo fork with real keyboard input, completes three services, waits for actual timeout and verifies mastery rewards, instant retry and saved cosmetics. It also measures the driving audio signal on play, pause and mute, then checks mobile job buttons and touch driving. Requires the development server and Chromium, like the other smoke scripts.
+
 ## Ejecutar
 
 Requiere Node.js 20.19+ o 22.12+.
