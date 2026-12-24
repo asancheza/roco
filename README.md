@@ -1,8 +1,8 @@
-# Roco — City Hopper
+# Roco — World Tour
 
 [Jugar en el navegador](https://alejandrosanchezacosta.com/roco/) · [Miami Express](https://alejandrosanchezacosta.com/roco/play/?city=miami) · [Código fuente](https://github.com/asancheza/roco)
 
-Arcade 3D de repartos con un robot de seis ruedas. Seis ciudades, contrarreloj, autopista costera continua, pedidos dobles, mejoras y combos. Incluye una portada de estilo oscuro y el juego en `play/`. Three.js y Vite; sin modelos externos, fuentes remotas, cuentas ni servicios de backend. Open source con licencia MIT.
+Arcade 3D de repartos con un robot de seis ruedas. Doce destinos, siete autopistas continuas, contrarreloj, pedidos dobles, mejoras y combos. Interfaz de grafito inspirada en Linear y mundos de colores. Incluye una portada y el juego en `play/`. Three.js y Vite; sin modelos externos, fuentes remotas, cuentas ni servicios de backend. Open source con licencia MIT.
 
 ## Ejecutar
 
@@ -15,9 +15,11 @@ npm run dev
 
 Abre la dirección local que indique Vite para la portada; `/play/` abre el juego. `npm run build` genera ambas páginas en `dist/`; `npm run preview` permite probarlas. Las rutas relativas funcionan también al desplegar en un subdirectorio de GitHub Pages.
 
-`npm test` comprueba físicas, colisiones, salidas libres, pedidos, turbos, rampas, combos, medallas y persistencia. Con el servidor de desarrollo abierto, `npx playwright install chromium` y `npm run smoke` recorren las seis ciudades con teclado en Chromium y comprueban portada, controles móviles y récords tras recargar. `ROCO_URL` cambia la URL base y `ROCO_SCREENSHOTS` permite guardar capturas.
+`npm test` comprueba físicas, colisiones, salidas libres, pedidos, turbos, rampas, combos, objetivos, elevación, fantasmas y migración de partidas. Con el servidor de desarrollo abierto, `npx playwright install chromium` y `npm run smoke` recorren las seis rutas urbanas con teclado en Chromium y comprueban portada, controles móviles y récords tras recargar. `ROCO_URL` cambia la URL base y `ROCO_SCREENSHOTS` permite guardar capturas.
 
 `npm run smoke:arcade` recorre la autopista con teclado, entrega en un desvío sin pulsar F, continúa más allá del mapa original, espera al fin de la cuenta atrás y comprueba los récords al recargar, los pedidos dobles en móvil y el modo de ruta libre.
+
+`npm run smoke:world` conduce por las seis nuevas autopistas, comprueba la primera entrega automática, los objetivos y el modo libre con elevación. También valida los enlaces, las imágenes de la portada y la migración de un perfil publicado de seis ciudades.
 
 ## Ciudades
 
@@ -25,13 +27,21 @@ Bahía Bonita sirve como introducción. Madrid reinterpreta Gran Vía, Callao y 
 
 Son escenarios estilizados, no reproducciones cartográficas. Las rutas urbanas crecen desde 62 × 62 hasta 156 × 156 unidades. Todas las ciudades pueden elegirse desde el principio. Los turnos con al menos tres entregas abren equipos del taller; récords y medallas son locales a este navegador y se guardan por separado para cada modo.
 
-## Contrarreloj y Miami Express
+La expansión añade Tokio (autopista elevada y neones), Arizona/Ruta 66 (mesas, cactus y motel), Noruega/Atlantic Road (islotes y puentes ondulados), Costa Amalfitana (terrazas, arcos y acantilados), Dubái (skyline escalonado y desierto) e Islandia (roca volcánica y auroras). Cada carretera tiene curvas, colores, elevaciones, geometría y nombres de salida propios. Sus enlaces usan `?city=tokyo`, `route66`, `norway`, `amalfi`, `dubai` e `iceland`.
+
+## Contrarreloj y autopistas
 
 El modo predeterminado empieza con **90 segundos**. Cada entrega suma **10–25 segundos**, según distancia, rapidez y cuidado. Los pedidos siguen después de la tercera entrega; el turno termina al agotarse el reloj. Pausar o cambiar de pestaña detiene la cuenta atrás. En las ciudades, **F** recoge un pedido y **G** acepta dos: el segundo también se deteriora mientras lo llevas, pero puedes entregar ambos sin volver a Miga.
 
-**Miami Express cambia de dinámica:** una autopista costera con curvas suaves, sin borde frontal ni límite longitudinal. Doce tramos reutilizables generan el escenario alrededor del robot mientras avanzas; las salidas aparecen cada 420 unidades. La cámara baja mira hacia delante, **W** sigue la dirección de la autopista, **A/D** cambia de carril y **Shift** activa el turbo. La carga está asegurada y no hay conos, barreras ni peatones cruzando.
+**Siete autopistas cambian de dinámica:** carreteras con curvas, sin borde frontal ni límite longitudinal. Doce tramos reutilizables generan el escenario alrededor del robot mientras avanzas; las salidas aparecen cada 420 unidades. La cámara baja mira hacia delante, **W** sigue la dirección de la autopista, **A/D** cambia de carril y **Shift** activa el turbo. La carga está asegurada y no hay conos, barreras ni peatones cruzando.
 
 Arrancas con el primer pedido cargado. Entra en el desvío señalado para entregar automáticamente a ocho unidades del punto; recibes tiempo y el siguiente destino sin volver a la cafetería. Si te pasas una salida por 90 unidades, se señala la siguiente: no necesitas dar marcha atrás. La ruta urbana de Miami sigue disponible en el modo libre.
+
+Las seis nuevas carreteras también permiten **Ruta libre**: tres entregas directas, sin cuenta atrás. Los puentes, salidas, sombra, robot y cámara siguen la misma elevación.
+
+En contrarreloj, mantener más del 110% de la velocidad base, hacia delante y dentro de la calzada durante 2,5 segundos de conducción rápida activa **Speed Flow**: puntos y un nivel de combo, hasta ×5. Aflojar hace bajar el progreso; no se gana estando quieto ni en pausa. Las entregas consecutivas añaden una bonificación creciente hasta 300 puntos base; perder una salida o chocar rompe esa racha.
+
+Cada turno contrarreloj tiene tres objetivos con recompensas únicas: en autopista, tres entregas, tres Speed Flow y 1,5 km; en ciudad, tres entregas, tres aceleradores y dos pedidos al 90%. Un fantasma translúcido reproduce la trayectoria de tu mejor puntuación al repetir una autopista en contrarreloj. Se guarda localmente al terminar el turno, con un máximo de 1.200 muestras por destino y muestreo adaptativo para mantener acotado el almacenamiento. Los récords de las versiones anteriores de tres y seis ciudades se conservan al ampliar a doce destinos.
 
 ## Jugar
 

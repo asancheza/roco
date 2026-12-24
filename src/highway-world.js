@@ -1,8 +1,13 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {highwayX,highwayYaw,highwayStop,isHighway,HIGHWAY_WIDTH} from './highway.js';
+import {highwayX,highwayYaw,highwayHeight,highwayStop,highwayRoute,isHighway,HIGHWAY_WIDTH} from './highway.js';
 
-export function createHighway(scene,material,label) {
+function createRouteWorld(scene,material,label,level) {
+  const route=highwayRoute(level);
+  const ownedMaterials=new Set();
+  const glows=new Map();
+  const landmarkZ=route.theme==='dubai'?-180:route.theme==='tokyo'?-50:route.theme==='desert'?-80:route.theme==='amalfi'?-70:50;
+  let auroraMaterial;
   const group=new THREE.Group();
   scene.add(group);
   const boxGeometry=new THREE.BoxGeometry(1,1,1);
@@ -13,6 +18,21 @@ export function createHighway(scene,material,label) {
     mesh.castShadow=mesh.receiveShadow=true;
     parent.add(mesh);
     return mesh;
+  }
+  function glow(parent,w,h,d,color,x,y,z) {
+    const mesh=box(parent,w,h,d,color,x,y,z);
+    if(!glows.has(color)) {
+      const mat=new THREE.MeshBasicMaterial({color});
+      glows.set(color,mat);ownedMaterials.add(mat);
+    }
+    mesh.material=glows.get(color);
+    return mesh;
+  }
+  function rock(parent,x,z,radius,height,color) {
+    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius*0.55,radius,height,6),material(color));
+    mesh.position.set(x,height/2-2,z);
+    mesh.castShadow=mesh.receiveShadow=true;
+    parent.add(mesh);
   }
   function bake(parent) {
     parent.updateMatrixWorld(true);
@@ -31,7 +51,7 @@ export function createHighway(scene,material,label) {
       geometries.forEach((geometry)=>geometry.dispose());
     }
   }
-  function ribbon(parent,width,offset,color,height,length=100) {
+  function ribbon(parent,width,offset,color,height,length=100,elevated=true) {
     const positions=new Float32Array(21*6);
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
@@ -45,8 +65,9 @@ export function createHighway(scene,material,label) {
       update(base) {
         for(let i=0;i<=20;i++) {
           const z=i/20*length;
-          const x=highwayX(base+z)+(typeof offset==='function'?offset(z):offset);
-          positions.set([x-width/2,height,z,x+width/2,height,z],i*6);
+          const x=highwayX(base+z,level)+(typeof offset==='function'?offset(z):offset);
+          const y=height+(elevated?highwayHeight(base+z,level):0);
+          positions.set([x-width/2,y,z,x+width/2,y,z],i*6);
         }
         geometry.attributes.position.needsUpdate=true;
         geometry.computeVertexNormals();
@@ -58,18 +79,19 @@ export function createHighway(scene,material,label) {
     const parent=new THREE.Group();
     group.add(parent);
     const strips=[
-      ribbon(parent,220,0,0xb7c89e,0),
-      ribbon(parent,34,72,0xf1dfb2,0.02),
-      ribbon(parent,320,249,0x78bfc7,0.01),
-      ribbon(parent,HIGHWAY_WIDTH+6,0,0xadb5a6,0.06),
-      ribbon(parent,HIGHWAY_WIDTH,0,0x637b80,0.1),
+      ribbon(parent,520,0,route.ground,0,100,false),
+      ribbon(parent,34,72,route.shore,0.02,100,false),
+      ribbon(parent,320,249,route.water,0.01,100,false),
+      ribbon(parent,HIGHWAY_WIDTH+6,0,route.shore,0.06),
+      ribbon(parent,HIGHWAY_WIDTH,0,route.road,0.1),
       ...[-1,1].map((side)=>ribbon(parent,0.2,side*HIGHWAY_WIDTH/2,0xf4eed1,0.12)),
+      ...(route.theme==='norway'||route.theme==='tokyo'?[-1,1].map((side)=>ribbon(parent,0.25,side*16,route.accent,0.9)):[]),
     ];
     const dashes=new THREE.InstancedMesh(new THREE.BoxGeometry(0.16,0.025,4),material(0xe8edda),30);
     parent.add(dashes);
     const scenery=new THREE.Group();
     parent.add(scenery);
-    for(const z of [15,65]) {
+    if(route.theme==='miami') for(const z of [15,65]) {
       box(scenery,0.55,7,0.55,0xb29b72,64,3.5,z);
       for(let i=0;i<6;i++) {
         const leaf=box(scenery,0.8,0.15,5,0x719b70,64,7,z);
@@ -77,16 +99,102 @@ export function createHighway(scene,material,label) {
         leaf.rotation.z=0.15;
       }
     }
-    for(const [x,z,h,color] of [[-60,25,14,0xe6b8c5],[-78,68,21,0xb1d1c9]]) {
+    if(['miami','tokyo','dubai','amalfi'].includes(route.theme)) for(const [x,z,h,color] of
+      route.theme==='tokyo'?[[-45,20,45,0x273c58],[-72,65,58,0x343349],[52,55,33,0x273d4c]]:
+      route.theme==='dubai'?[[-60,25,35,0xa9bbc0],[-85,68,48,0xb9c0bd]]:
+      route.theme==='amalfi'?[[-42,25,15,0xe8c294],[-58,50,24,0xd7b3a5],[-76,75,32,0xcac89d]]:
+      [[-60,25,14,0xe6b8c5],[-78,68,21,0xb1d1c9]]) {
       box(scenery,12,h,12,color,x,h/2,z);
       for(let y=3;y<h;y+=3) {
         box(scenery,12.5,0.3,12.5,0xf1dfc5,x,y,z);
-        for(const dx of [-3,0,3]) box(scenery,1.4,1.5,0.15,0x78999b,x+dx,y-1.3,z+6.05);
+        for(const dx of [-3,0,3]) {
+          if(route.theme==='tokyo') glow(scenery,1.4,1.5,0.15,y%2?0x75dfed:0xd192eb,x+dx,y-1.3,z+6.05);
+          else box(scenery,1.4,1.5,0.15,0x78999b,x+dx,y-1.3,z+6.05);
+        }
       }
       box(scenery,7,1.8,10,color,x,h+0.9,z);
     }
+    if(route.theme==='desert') {
+      for(const [x,z] of [[-36,15],[39,72]]) {
+        box(scenery,0.8,5,0.8,0x56775a,x,2.5,z);
+        box(scenery,3,0.7,0.7,0x56775a,x,3,z);
+        box(scenery,0.7,2,0.7,0x56775a,x-1.2,3.8,z);
+        rock(scenery,x*2,z+20,22,22,0xae694f);
+        rock(scenery,x*2,z+20,15,30,0xc48861);
+      }
+    }
+    if(route.theme==='norway'||route.theme==='iceland') {
+      for(const [x,z] of [[-62,22],[72,70]]) {
+        rock(scenery,x,z,23,route.theme==='iceland'?30:8,route.theme==='iceland'?0x39464d:0x7f9086);
+        rock(scenery,x+10,z+16,12,route.theme==='iceland'?18:5,route.theme==='iceland'?0x4f6165:0x879a8a);
+      }
+    }
+    if(route.theme==='amalfi') rock(scenery,-82,35,40,28,0x9b9e7b);
+    if(route.theme==='dubai') for(const [x,z] of [[65,20],[-110,65]])rock(scenery,x,z,36,13,0xe1bd8d);
+    const aurora=new THREE.Group();
+    parent.add(aurora);
+    if(route.theme==='iceland') {
+      const positions=[],colors=[],uvs=[];
+      const vertex=(i,top)=>{
+        const x=-220+i/32*440,y=58+Math.sin(i*.22)*8+(top?24+Math.sin(i*.3)*4:0);
+        positions.push(x,y,45+Math.sin(i*.18)*16);
+        uvs.push(i/32,top);
+        const color=new THREE.Color().setHSL(.42+.23*(.5+.5*Math.sin(i*.18)),.72,.62);
+        colors.push(...color.toArray());
+      };
+      for(let i=0;i<32;i++) {
+        vertex(i,0);vertex(i+1,0);vertex(i,1);
+        vertex(i+1,0);vertex(i+1,1);vertex(i,1);
+      }
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+      geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+      if(!auroraMaterial) {
+        const canvas=document.createElement('canvas');
+        canvas.width=2;canvas.height=64;
+        const context=canvas.getContext('2d'),gradient=context.createLinearGradient(0,0,0,64);
+        gradient.addColorStop(0,'black');gradient.addColorStop(.4,'white');
+        gradient.addColorStop(.6,'white');gradient.addColorStop(1,'black');
+        context.fillStyle=gradient;context.fillRect(0,0,2,64);
+        auroraMaterial=new THREE.MeshBasicMaterial({vertexColors:true,alphaMap:new THREE.CanvasTexture(canvas),transparent:true,opacity:.65,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+        ownedMaterials.add(auroraMaterial);
+      }
+      aurora.add(new THREE.Mesh(geometry,auroraMaterial));
+    }
+    const landmark=new THREE.Group();
+    parent.add(landmark);
+    if(route.theme==='tokyo') {
+      for(let i=0;i<7;i++) {
+        const width=14-i*1.6;
+        for(const x of [-1,1])for(const z of [-1,1])
+          box(landmark,.65,4,.65,0xdf665c,-32+x*width/2,2+i*4,landmarkZ+z*width/2);
+        box(landmark,width,.6,width,i%2?0xe7dcd3:0xdf665c,-32,4+i*4,landmarkZ);
+      }
+      glow(landmark,.4,14,.4,0xff9b8b,-32,35,landmarkZ);
+    } else if(route.theme==='dubai') {
+      for(let i=0;i<8;i++)box(landmark,14-i*1.5,9,12-i,0x607d8b,-36,4.5+i*9,landmarkZ);
+      glow(landmark,.45,18,.45,0xffe6ac,-36,81,landmarkZ);
+    } else if(route.theme==='amalfi') {
+      const arch=new THREE.Mesh(new THREE.TorusGeometry(19,3,8,24,Math.PI),material(0x929783));
+      arch.position.set(0,0,landmarkZ);landmark.add(arch);
+    } else if(route.theme==='desert') {
+      box(landmark,16,5,9,0xe6c79e,-43,2.5,landmarkZ);
+      box(landmark,20,.5,12,0xb35e4e,-43,5.25,landmarkZ);
+      box(landmark,.4,10,.4,0x806b60,-29,5,landmarkZ+5);
+      const mat=label('MOTEL · 66','#fff1d2','#ad5848');
+      ownedMaterials.add(mat);
+      const sign=new THREE.Mesh(new THREE.PlaneGeometry(10,3),mat);
+      sign.position.set(-29,10,landmarkZ+5);landmark.add(sign);
+    }
     bake(scenery);
-    return {parent,strips,dashes,scenery,index:null};
+    bake(landmark);
+    const supports=new THREE.Group();
+    if(route.theme==='norway'||route.theme==='tokyo') {
+      parent.add(supports);
+      for(const side of [-1,1])box(supports,1,1,2,0x9aaba7,side*11,-.5,50);
+    }
+    return {parent,strips,dashes,scenery,landmark,supports,aurora,index:null};
   });
   const exits=Array.from({length:3},()=>{
     const parent=new THREE.Group();
@@ -111,18 +219,27 @@ export function createHighway(scene,material,label) {
       parent.visible=index>=0;
       if(index<0||index===this.index) return;
       this.index=index;
-      const stop=highwayStop(index);
+      const stop=highwayStop(index,level);
       side=stop.side;
       parent.position.z=stop.z-60;
       slip.update(stop.z-60);
       service.position.x=stop.x;
-      board.position.set(highwayX(stop.z+70)+side*19,0,130);
+      service.position.y=highwayHeight(stop.z,level);
+      board.position.set(highwayX(stop.z+70,level)+side*19,highwayHeight(stop.z+70,level),130);
       if(sign.material.map) sign.material.map.dispose();
+      ownedMaterials.delete(sign.material);
       sign.material.dispose();
       sign.material=label(`${stop.name} ${side>0?'→':'←'}`,'#f3f6da','#376858',1024,256);
+      ownedMaterials.add(sign.material);
     }};
   });
-  return {update(state) {
+  return {dispose() {
+    const geometries=new Set();
+    group.traverse((object)=>{if(object.geometry)geometries.add(object.geometry);});
+    geometries.forEach((geometry)=>geometry.dispose());
+    ownedMaterials.forEach((mat)=>{mat.map?.dispose();mat.alphaMap?.dispose();mat.dispose();});
+    group.removeFromParent();
+  },update(state) {
     group.visible=isHighway(state);
     if(!group.visible) return;
     const first=Math.floor(state.z/100)-8;
@@ -135,15 +252,32 @@ export function createHighway(scene,material,label) {
       const transform=new THREE.Object3D();
       let n=0;
       for(const lane of [-7,0,7]) for(let z=2;z<100;z+=10) {
-        transform.position.set(highwayX(base+z)+lane,0.14,z);
-        transform.rotation.y=highwayYaw(base+z);
+        transform.position.set(highwayX(base+z,level)+lane,highwayHeight(base+z,level)+.14,z);
+        transform.rotation.y=highwayYaw(base+z,level);
         transform.updateMatrix();
         chunk.dashes.setMatrixAt(n++,transform.matrix);
       }
       chunk.dashes.instanceMatrix.needsUpdate=true;
       chunk.dashes.computeBoundingSphere();
-      chunk.scenery.position.x=highwayX(base+50);
+      chunk.scenery.position.x=highwayX(base+50,level);
+      chunk.landmark.position.set(highwayX(base+landmarkZ,level),highwayHeight(base+landmarkZ,level),0);
+      chunk.landmark.visible=(index+1)%4===0;
+      chunk.aurora.visible=(index+2)%4===0;
+      chunk.supports.position.set(highwayX(base+50,level),highwayHeight(base+50,level),0);
+      chunk.supports.scale.y=highwayHeight(base+50,level)+5;
     }
     exits.forEach((exit,i)=>exit.update(state.highwayExit+i-1));
+  }};
+}
+
+export function createHighway(scene,material,label) {
+  let activeLevel=null,world=null;
+  return {update(state) {
+    if(isHighway(state)&&state.level!==activeLevel) {
+      world?.dispose();
+      activeLevel=state.level;
+      world=createRouteWorld(scene,material,label,state.level);
+    }
+    world?.update(state);
   }};
 }

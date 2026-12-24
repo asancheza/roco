@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DEPOT, STOPS, depotFor, orderFor, stopForIndex } from './game.js';
 import { LEVELS, RAMPS, BOOST_PADS, actorsAt } from './levels.js';
 import {createHighway} from './highway-world.js';
-import {isHighway} from './highway.js';
+import {isHighway,highwayHeight} from './highway.js';
 
 const palette = {
   cream: 0xf6eedb, peach: 0xe7ab87, salmon: 0xd88e78, blue: 0x8dbdc7,
@@ -75,7 +75,8 @@ export function createWorld(canvas) {
     return new THREE.MeshBasicMaterial({ map: texture });
   }
 
-  scene.add(new THREE.HemisphereLight(0xfff9e9, 0x85a695, 2.8));
+  const ambient=new THREE.HemisphereLight(0xfff9e9, 0x85a695, 2.8);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffedcd, 4);
   sun.position.set(-25, 45, 28);
   sun.castShadow = true;
@@ -704,7 +705,8 @@ export function createWorld(canvas) {
     }
     return {group,limbs,tail};
   }
-  const neighbors=actorsAt(LEVELS.length-1,0).map((actor)=>{
+  const busiest=LEVELS.reduce((a,b)=>a.traffic>b.traffic?a:b);
+  const neighbors=actorsAt(LEVELS.indexOf(busiest),0).map((actor)=>{
     const model=person(actor.color,actor.kind);
     scene.add(model.group);
     return model;
@@ -729,19 +731,19 @@ export function createWorld(canvas) {
     selectedLevel=levelIndex;
     selectedMode=mode;
     const level=LEVELS[levelIndex];
-    const express=level.express&&mode==='arcade';
+    const express=isHighway({level:levelIndex,mode});
     foundation.visible=!express;
-    oldTown.visible=!level.layout;
-    avenue.visible=!level.layout;
-    crossStreets.forEach((street)=>{street.visible=!level.layout;});
+    oldTown.visible=!level.layout&&!express;
+    avenue.visible=!level.layout&&!express;
+    crossStreets.forEach((street)=>{street.visible=!level.layout&&!express;});
     islandGround.material.color.setHex(level.layout?.groundColor??0xe3dbc5);
-    obstacles.splice(0,obstacles.length,...(level.layout?[]:coreObstacles));
+    obstacles.splice(0,obstacles.length,...(level.layout||express?[]:coreObstacles));
     islandBase.scale.set((level.limit+3)/34,1,(level.limit+3)/34);
     islandGround.scale.set((level.limit+2)/33,1,(level.limit+2)/33);
     avenue.scale.z=(level.limit*2+2)/65;
     crossStreets.forEach((street)=>{street.scale.x=(level.limit*2+2)/65;});
     levelGroups.forEach((group,i)=>{group.visible=i===levelIndex&&!express;});
-    hazardGroups.forEach((group)=>{group.visible=!(mode==='arcade'&&level.express);});
+    hazardGroups.forEach((group)=>{group.visible=!express;});
     scene.background.setHex(level.sky);
     scene.fog.color.setHex(level.sky);
     scene.fog.near=express?110:Math.max(85,level.limit*2+10);
@@ -749,6 +751,11 @@ export function createWorld(canvas) {
     camera.far=express?550:240;
     sun.target.position.set(0,0,0);
     sun.color.setHex(level.sun);
+    const night=['tokyo','iceland'].includes(level.theme);
+    ambient.intensity=night?1.7:2.8;
+    ambient.color.setHex(night?0xa9c8ee:0xfff9e9);
+    sun.intensity=night?1.8:4;
+    renderer.toneMappingExposure=night?1.05:1.15;
     sun.position.set(levelIndex>=2?28:-25,levelIndex>=2?34:45,28);
     const colors=level.theme==='madrid'?[0xd9a078,0xe1bb85,0xd9b09b,0xead6b6]:level.theme==='sf'?[0x9dbfc0,0xe9b7aa,0xe5d199,0xc2b1cb]:level.theme==='miami'?[0xa8d0c3,0xe4b2c5,0xd4c3e6]:level.theme==='bangkok'?[0xd6b889,0xb5c6a9,0xd4a48c]:level.theme==='rio'?[0xe5b67b,0x9cbfaa,0xdeac96]:null;
     buildings.forEach((building,i)=>building.walls.forEach((wall)=>wall.material.color.setHex(colors?colors[i%colors.length]:building.color)));
@@ -804,7 +811,8 @@ export function createWorld(canvas) {
     robot.rotation.y = state.heading;
     const speed = Math.hypot(state.vx, state.vz);
     body.rotation.z = -state.turn * Math.min(speed/35,0.2) + Math.sin(time * 15) * Math.min(speed / 300, 0.028);
-    body.rotation.x = Math.max(-0.09,Math.min(0.09,-state.acceleration*0.006)) + (state.y>0.1?-0.06:0);
+    const floor=isHighway(state)?highwayHeight(state.z,state.level):0;
+    body.rotation.x = Math.max(-0.09,Math.min(0.09,-state.acceleration*0.006)) + (state.y-floor>0.1?-0.06:0);
     body.position.y = -state.suspension + Math.sin(time * 16) * Math.min(speed / 140, 0.05);
     wheels.forEach((wheel) => { wheel.rotation.x += speed * dt / 0.34; });
     const blink = Math.sin(time * 1.15) > 0.996;
@@ -822,12 +830,12 @@ export function createWorld(canvas) {
     const parcel=orderFor(state);
     cargoSigns.forEach(({type,sign})=>{sign.visible=type===parcel.type;});
     shell.material.color.setHex(state.equipment==='sport'?0xeac09b:state.equipment==='battery'?0xb3cfda:state.equipment==='suspension'?0xc5b6d7:0xd7e9ae);
-    shadow.position.set(state.x, 0.16, state.z);
-    shadow.scale.setScalar(1 + state.y * 0.14);
-    shadow.material.opacity = Math.max(0.04, 0.14 - state.y * 0.04);
+    shadow.position.set(state.x, floor+0.16, state.z);
+    shadow.scale.setScalar(1 + (state.y-floor) * 0.14);
+    shadow.material.opacity = Math.max(0.04, 0.14 - (state.y-floor) * 0.04);
     [depotMarker, ...stopMarkers].forEach((item, index) => {
       if(isHighway(state)) {
-        item.group.position.set(activeTarget.x,0,activeTarget.z);
+        item.group.position.set(activeTarget.x,highwayHeight(activeTarget.z,state.level),activeTarget.z);
       } else if(index===0) {
         const depot=depotFor(state.level);
         item.group.position.set(depot.x,0,depot.z);
@@ -873,17 +881,17 @@ export function createWorld(canvas) {
       const last=state.delivered?LEVELS[state.level].orders[(state.delivered-1)%STOPS.length]:null;
       const near=state.stage==='delivery' && parcel.stopIndex===i && Math.hypot(state.x-stop.x,state.z-stop.z)<8;
       const thanks=state.happy>0 && last?.stop===i;
-      model.group.visible=near||thanks;
+      model.group.visible=!isHighway(state)&&(near||thanks);
       model.group.rotation.y=Math.atan2(state.x-model.group.position.x,state.z-model.group.position.z);
       model.group.userData.arm.rotation.z=-2.4+Math.sin(time*9)*0.3;
     });
     dustClock+=dt;
-    if(state.phase==='playing' && speed>3 && state.y<0.2 && dustClock>0.045) {
+    if(state.phase==='playing' && speed>3 && state.y-floor<0.2 && dustClock>0.045) {
       dustClock=0;
       const p=dust.find((item)=>item.life<=0);
       if(p) {
         p.life=p.maxLife;
-        p.object.position.set(state.x-Math.sin(state.heading)*0.7+(Math.random()-0.5)*0.7,0.3,state.z-Math.cos(state.heading)*0.7+(Math.random()-0.5)*0.7);
+        p.object.position.set(state.x-Math.sin(state.heading)*0.7+(Math.random()-0.5)*0.7,floor+0.3,state.z-Math.cos(state.heading)*0.7+(Math.random()-0.5)*0.7);
         p.object.visible=true;
         p.object.material.color.setHex(state.boosting?0xd5fa76:0xd9ccb0);
       }
@@ -917,7 +925,22 @@ export function createWorld(canvas) {
       p.object.rotation.z += dt * 3;
       p.object.visible = p.life > 0;
     });
-    return new THREE.Vector3(activeTarget.x, 4.5, activeTarget.z).project(camera);
+    return new THREE.Vector3(activeTarget.x, 4.5+(isHighway(state)?highwayHeight(activeTarget.z,state.level):0), activeTarget.z).project(camera);
   }
-  return { scene, renderer, camera, obstacles, robot, animate, celebrate, updateOcclusion, configure };
+  let ghost;
+  function showGhost(pose) {
+    if(!pose) {if(ghost)ghost.visible=false;return;}
+    if(!ghost) {
+      ghost=robot.clone(true);
+      const mat=new THREE.MeshBasicMaterial({color:0x9fe5f5,transparent:true,opacity:.25,depthWrite:false});
+      ghost.traverse((object)=>{
+        if(object.isMesh) {object.material=mat;object.castShadow=false;object.receiveShadow=false;}
+      });
+      scene.add(ghost);
+    }
+    ghost.visible=true;
+    ghost.position.set(pose.x,pose.y+.15,pose.z);
+    ghost.rotation.y=pose.heading;
+  }
+  return { scene, renderer, camera, obstacles, robot, animate, celebrate, updateOcclusion, configure,showGhost };
 }

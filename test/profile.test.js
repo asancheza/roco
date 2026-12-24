@@ -27,15 +27,25 @@ test('completed cities unlock the next destination and preserve independent best
   assert.ok(profile.records.every(Boolean));
   assert.throws(()=>recordRun(profile,newGame()),/terminado/);
 });
-test('three-city progress migrates to six cities without losing records',()=>{
+test('three-city and published six-city saves migrate without losing equipment or either mode record',()=>{
   const local=storage();
-  const old=emptyProfile();
-  old.records=[{score:5000,time:80,average:90,medal:'gold'},null,null];
-  old.unlocked=1;
-  local.setItem(PROFILE_KEY,JSON.stringify(old));
-  const migrated=readProfile(local);
-  assert.equal(migrated.records.length,6);
-  assert.deepEqual(migrated.records[0],old.records[0]);
+  for(const length of [3,6]) {
+    const old={version:1,unlocked:1,equipment:'sport',records:Array(length).fill(null)};
+    old.records[0]={score:5000,time:80,average:90,medal:'gold'};
+    if(length===6) {
+      old.arcadeRecords=Array(6).fill(null);
+      old.arcadeRecords[5]={score:2500,time:115,average:100,medal:'bronze',delivered:1};
+    }
+    local.setItem(PROFILE_KEY,JSON.stringify(old));
+    const migrated=readProfile(local);
+    assert.equal(migrated.records.length,LEVELS.length);
+    assert.deepEqual(migrated.records[0],old.records[0]);
+    assert.equal(migrated.equipment,'sport');
+    assert.equal(migrated.unlocked,1);
+    assert.equal(migrated.arcadeRecords.length,LEVELS.length);
+    if(length===6)assert.deepEqual(migrated.arcadeRecords[5],old.arcadeRecords[5]);
+    assert.ok(migrated.ghosts.every((ghost)=>ghost===null));
+  }
 });
 test('records and chosen equipment survive persistence',()=>{
   const local=storage();
@@ -48,11 +58,23 @@ test('invalid or unavailable storage surfaces an error instead of faking a saved
   const local=storage();
   local.setItem(PROFILE_KEY,'{broken');
   assert.throws(()=>readProfile(local));
-  for(const partial of [{unlocked:7},{equipment:'sport'},{records:[null]},{records:[{score:20,time:-2,average:90,medal:'gold'},null,null]}]) {
+  for(const partial of [{unlocked:LEVELS.length},{equipment:'sport'},{records:[null]},{records:[{score:20,time:-2,average:90,medal:'gold'},null,null]}]) {
     local.setItem(PROFILE_KEY,JSON.stringify({...emptyProfile(),...partial}));
     assert.throws(()=>readProfile(local),/formato/);
   }
   assert.throws(()=>writeProfile({setItem(){throw new Error('Storage blocked');}},emptyProfile()),/blocked/);
+});
+
+test('ghost storage preserves traces and rejects invalid or unbounded samples',()=>{
+  const local=storage(),profile=emptyProfile();
+  profile.ghosts[6]=[[0,0,2,30,3.14],[.5,1,2,20,3.14]];
+  writeProfile(local,profile);
+  assert.deepEqual(readProfile(local).ghosts,profile.ghosts);
+  for(const trace of [[[0,0,0,0,0],[0,1,1,1,1]],[[0,0,0,0,0],[1,1,1,'bad',1]],Array.from({length:1201},(_,i)=>[i,0,0,0,0])]) {
+    profile.ghosts[6]=trace;
+    writeProfile(local,profile);
+    assert.throws(()=>readProfile(local),/formato/);
+  }
 });
 
 test('arcade records stay separate, survive reload and only unlock equipment after three deliveries',()=>{

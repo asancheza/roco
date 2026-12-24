@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEPOT, STOPS, depotFor, newGame, orderFor, interact, step, resetPosition, resultFor, circleHitsBox } from '../src/game.js';
 import { LEVELS, RAMPS, hazardBoxes, actorsAt, rampAt } from '../src/levels.js';
-import {highwayX,highwayYaw,highwayStop} from '../src/highway.js';
+import {highwayX,highwayYaw,highwayStop,highwayHeight,HIGHWAY_ROUTES,isHighway} from '../src/highway.js';
 
 const idle = { x: 0, z: 0, boost: false, hop: false };
 const wall = { minX: 2, maxX: 4, minZ: -5, maxZ: 5, height: 5 };
@@ -10,7 +10,7 @@ function playing() { return { ...newGame(), phase: 'playing', x: 0, z: 0 }; }
 function drive(state, input, seconds, boxes = []) {
   for (let i = 0; i < Math.round(seconds * 60); i++) step(state, { ...idle, ...input }, 1 / 60, boxes);
 }
-function visit(state, point) { Object.assign(state, { x: point.x, z: point.z, y: 0 }); return interact(state); }
+function visit(state, point) { Object.assign(state, { x: point.x, z: point.z, y: isHighway(state)?highwayHeight(point.z,state.level):0 }); return interact(state); }
 
 test('requires a nearby pickup before each delivery and completes exactly three', () => {
   const state = playing();
@@ -110,7 +110,7 @@ test('each city changes routes, obstacles and speed, with three distinct parcel 
     for(let i=0;i<3;i++) {
       const parcel=orderFor(state);
       types.push(parcel.type);
-      assert.equal(visit(state,depotFor(level)).parcel.type,parcel.type);
+      if(!isHighway(state)) assert.equal(visit(state,depotFor(level)).parcel.type,parcel.type);
       assert.equal(visit(state,parcel.stop).type,i===2?'finished':'delivered');
     }
     assert.equal(new Set(types).size,3);
@@ -204,14 +204,82 @@ test('moving neighbors are deterministic, level-dependent and react as soft obst
   assert.ok(state.surprised>0.7);
 });
 
-test('all six city spawns, pickups and destinations are outside solid buildings',()=>{
-  assert.equal(LEVELS.length,6);
+test('all destination spawns, pickups and deliveries are outside solid buildings',()=>{
   for(let level=0;level<LEVELS.length;level++) {
     const state=newGame(level);
     const points=[state,depotFor(level),...LEVELS[level].orders.map((order,index)=>orderFor({...state,delivered:index}).stop)];
     for(const point of points)
       assert.ok(!hazardBoxes(level).some((box)=>circleHitsBox(point.x,point.z,box)),`${LEVELS[level].name} has a blocked spawn or delivery at ${point.x}, ${point.z}`);
   }
+});
+
+test('world highways keep the robot on elevated curves and support three direct deliveries',()=>{
+  for(const key of Object.keys(HIGHWAY_ROUTES)) {
+    const level=Number(key);
+    if(level===5)continue;
+    const state={...newGame(level),phase:'playing'};
+    assert.equal(state.stage,'delivery');
+    let minY=state.y,maxY=state.y;
+    for(let i=0;i<1200;i++) {
+      const yaw=highwayYaw(state.z,level);
+      step(state,{...idle,x:-Math.sin(yaw),z:-Math.cos(yaw),boost:true},1/60);
+      minY=Math.min(minY,state.y);maxY=Math.max(maxY,state.y);
+      assert.ok(Math.abs(state.y-highwayHeight(state.z,level))<.001);
+    }
+    assert.ok(state.z<-300,`Continuous driving failed in ${LEVELS[level].name}`);
+    assert.equal(state.collisions,0);
+    if(level!==10)assert.ok(maxY-minY>.5,'Elevated road must actually rise and fall');
+    for(let delivery=0;delivery<3;delivery++) {
+      const stop=orderFor(state).stop;
+      Object.assign(state,{x:stop.x,z:stop.z,y:highwayHeight(stop.z,level)+1});
+      assert.equal(interact(state),null,'Cannot deliver while jumping above a bridge');
+      state.y=highwayHeight(stop.z,level)-1;
+      assert.equal(interact(state),null,'Cannot deliver from below the bridge');
+      state.y=highwayHeight(stop.z,level);
+      assert.equal(interact(state).type,delivery===2?'finished':'delivered');
+      assert.equal(state.stage,'delivery');
+    }
+    assert.equal(state.phase,'finished');
+    state.lastSafe={x:highwayX(-300,level),z:-300};
+    resetPosition(state);
+    assert.equal(state.y,highwayHeight(-300,level));
+  }
+});
+
+test('Speed Flow rewards forward fast driving, completes goals once and freezes on pause',()=>{
+  const state={...newGame(6,'balanced','arcade'),phase:'playing',timeLeft:300};
+  for(let i=0;i<2400;i++) {
+    const yaw=highwayYaw(state.z,state.level);
+    step(state,{...idle,x:-Math.sin(yaw),z:-Math.cos(yaw),boost:true},1/60);
+  }
+  assert.ok(state.flows>=3);
+  assert.equal(state.missions.find((goal)=>goal.id==='flow').done,true);
+  assert.equal(state.combo,5);
+  assert.ok(state.points>600);
+  const before=structuredClone(state);
+  state.phase='paused';
+  drive(state,{z:-1,boost:true},10);
+  assert.equal(state.points,before.points);
+  assert.equal(state.distance,before.distance);
+  assert.equal(state.flowTimer,before.flowTimer);
+  state.phase='playing';
+  state.vx=state.vz=0;
+  drive(state,{},10);
+  assert.equal(state.points,before.points,'Completed goal must not award twice or reward idle play');
+  const backwards={...newGame(6,'sport','arcade'),phase:'playing'};
+  drive(backwards,{z:1,boost:true},1.5);
+  assert.equal(backwards.flows,0);
+});
+
+test('highway delivery streaks reset on a missed exit and goals grant one-time rewards',()=>{
+  const state={...newGame(8,'balanced','arcade'),phase:'playing'};
+  for(let i=0;i<3;i++)visit(state,orderFor(state).stop);
+  assert.equal(state.missions.find((goal)=>goal.id==='deliveries').done,true);
+  assert.equal(state.deliveryStreak,3);
+  assert.equal(state.cleanDeliveries,3);
+  Object.assign(state,{z:highwayStop(state.highwayExit,8).z-91,x:highwayX(highwayStop(state.highwayExit,8).z-91,8)});
+  assert.equal(step(state,idle,1/60).missedExit,true);
+  assert.equal(state.deliveryStreak,0);
 });
 
 test('arcade fares reward fast delivery, keep combos and drop them on collision',()=>{

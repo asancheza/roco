@@ -95,7 +95,7 @@ async function driveTo(target, obstacles) {
 try {
   await page.goto(baseURL);
   await page.getByRole('heading',{name:'Pequeño robot. Grandes entregas.'}).waitFor();
-  assert.equal(await page.locator('.city-card').count(),6);
+  assert.equal(await page.locator('.city-card').count(),LEVELS.length);
   assert.equal(await page.locator('img:not([loading="lazy"])').evaluateAll((images)=>images.every((image)=>image.complete&&image.naturalWidth>0)),true);
   await capture('roco-website');
   await page.goto(gameURL);
@@ -104,7 +104,7 @@ try {
   await capture('roco-intro');
   await page.getByRole('button',{name:'Empezar mi turno'}).click();
   await page.locator('[data-mode="route"]').click();
-  assert.equal(await page.locator('.level-card').count(),6);
+  assert.equal(await page.locator('.level-card').count(),LEVELS.length);
   await page.locator('[data-level="0"]').click();
   await capture('roco-cities');
   await page.locator('#start-run').click();
@@ -128,7 +128,8 @@ try {
   assert.ok((await snapshot()).y>0,'Space must hop');
   await page.waitForTimeout(650);
   await page.setViewportSize({width:960,height:640});
-  for(let level=0;level<LEVELS.length;level++) {
+  const urbanLevels=LEVELS.filter((level)=>!level.highwayOnly);
+  for(let level=0;level<urbanLevels.length;level++) {
     if(level>0) await page.locator('#next-level').click();
     assert.equal((await snapshot()).level,level);
     const before=await snapshot();
@@ -158,7 +159,7 @@ try {
   await page.keyboard.down('d');
   await page.waitForTimeout(150);
   await page.keyboard.up('d');
-  assert.ok((await snapshot()).x>LEVELS.at(-1).spawn.x,'Keyboard must work after restarting');
+  assert.ok((await snapshot()).x>urbanLevels.at(-1).spawn.x,'Keyboard must work after restarting');
   await page.setViewportSize({width:390,height:844});
   await page.waitForTimeout(400);
   assert.equal(await page.locator('.touch-controls').isVisible(),true);
@@ -178,7 +179,7 @@ try {
   await page.reload();
   await page.waitForFunction(()=>window.__roco?.renderer().calls>0);
   const profile=await page.evaluate(()=>window.__roco.profile());
-  assert.ok(profile.records.every(Boolean));
+  assert.ok(profile.records.slice(0,urbanLevels.length).every(Boolean));
   assert.equal(profile.equipment,'sport');
   await page.locator('#start').click();
   assert.equal(await page.locator('[data-gear="sport"]').getAttribute('aria-pressed'),'true');

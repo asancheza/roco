@@ -1,4 +1,5 @@
 import { CITY_LAYOUTS } from './cities.js';
+import {HIGHWAY_ROUTES,isHighway} from './highway.js';
 
 export const EQUIPMENT = [
   { id: 'balanced', name: 'De serie', description: 'Ágil, estable y listo para todo.', unlock: 0, speed: 0, turbo: 0, capacity: 100, protection: 1 },
@@ -70,6 +71,16 @@ export const LEVELS = [
     traffic: 12,
   },
 ];
+for(const [index,route] of Object.entries(HIGHWAY_ROUTES)) {
+  if(Number(index)<6) continue;
+  LEVELS.push({
+    name:route.name,subtitle:route.tag,time:route.theme==='tokyo'||route.theme==='iceland'?'23:00 · NIGHT RUN':'18:00 · WORLD TOUR',
+    city:route.name.toUpperCase(),theme:route.theme,express:true,highwayOnly:true,limit:78,
+    speed:18,turbo:34,gold:140,silver:210,sky:route.sky,sun:route.sun,
+    orders:[{stop:0,type:'pizza'},{stop:1,type:'ice'},{stop:2,type:'coffee'}],
+    hazards:[],puddles:[],traffic:0,
+  });
+}
 LEVELS.forEach((level,index)=>{
   if(CITY_LAYOUTS[index]) Object.assign(level,CITY_LAYOUTS[index]);
 });
@@ -104,6 +115,7 @@ const ACTORS = [
 ];
 
 export function actorsAt(level, elapsed, mode='route') {
+  if(isHighway({level,mode})) return [];
   const express=mode==='arcade'&&LEVELS[level].express;
   if(express) return [];
   return ACTORS.slice(0,express?4:LEVELS[level].traffic).map((actor, index) => {
@@ -131,6 +143,7 @@ export function actorsAt(level, elapsed, mode='route') {
 }
 
 export function hazardBoxes(level,mode='route') {
+  if(isHighway({level,mode})) return [];
   if(mode==='arcade'&&LEVELS[level].express) return [];
   const hazards = mode==='arcade'&&LEVELS[level].express?[]:[...LEVELS[level].hazards];
   if(LEVELS[level].theme==='madrid'&&!LEVELS[level].layout) {

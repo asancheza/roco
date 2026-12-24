@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#eff0e7" />
+    <meta name="theme-color" content="#101116" />
     <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
-    <meta name="description" content="Roco: una pequena aventura de reparto en una ciudad junto al mar. Demo 3D jugable." />
+    <meta name="description" content="Doce destinos, siete autopistas continuas y un robot de reparto. Encadena entregas, gana tiempo y supera tu récord en Roco." />
     <title>Jugar · Roco — Special delivery</title>
   </head>
   <body>
@@ -22,12 +22,13 @@
 
     <main>
       <section id="intro" class="intro">
-        <div class="eyebrow"><span class="tiny-star">✳</span> PEQUEÑO ROBOT. GRAN DÍA.</div>
-        <h1>La felicidad<br />va sobre<br /><span>ruedas.</span></h1>
-        <p class="intro-description">De Gran Vía a South Beach. Seis ciudades, nuevos<br />atajos y un pequeño robot con muchas ganas.</p>
+        <div class="eyebrow"><span class="tiny-star">✳</span> WORLD TOUR · 12 DESTINOS</div>
+        <h1>El mundo<br />pide otra<br /><span>vuelta.</span></h1>
+        <p class="intro-description">Doce destinos. Siete autopistas. Empieza con 90 s.<br />Reparte, gana tiempo y supera tu propio fantasma.</p>
         <button id="start" class="primary-button">Empezar mi turno <span>↗</span></button>
         <div class="intro-note"><span class="key">W A S D</span> conduce <span class="note-divider"></span> sin instalaciones, solo juega</div>
-        <div class="edition">CITY HOPPER <span>006 — SEIS CIUDADES. SEIS RUEDAS.</span></div>
+        <nav class="intro-routes" aria-label="Descubrir nuevas rutas"><a href="?city=tokyo"><strong>Tokio <span>↗</span></strong><small>Neones de medianoche</small></a><a href="?city=route66"><strong>Ruta 66 <span>↗</span></strong><small>Un desierto por delante</small></a><a href="?city=iceland"><strong>Islandia <span>↗</span></strong><small>Corre bajo las auroras</small></a></nav>
+        <div class="edition">WORLD TOUR <span>012 — EL MUNDO SOBRE SEIS RUEDAS.</span></div>
       </section>
 
       <section id="hud" class="hidden" aria-label="Estado de la partida">
@@ -38,6 +39,7 @@
         </div>
         <div class="level-chip"><span id="level-number">NIVEL 01</span><strong id="level-name">Bahía Bonita</strong><small id="equipment-name">De serie</small></div>
         <div class="arcade-score"><span>PUNTOS DEL TURNO</span><strong id="arcade-points">0</strong><div><span id="combo-pill">×1</span><span id="rush-clock">BUSCA TU PEDIDO</span></div><div class="combo-track"><span id="combo-fill"></span></div></div>
+        <details id="turn-goals" class="turn-goals" open aria-label="Objetivos del turno"><summary><span id="flow-status">OBJETIVOS DEL TURNO</span><div class="flow-track"><span id="flow-fill"></span></div></summary><p id="goal-0"></p><p id="goal-1"></p><p id="goal-2"></p><p id="ghost-status" class="ghost-status hidden"></p></details>
         <div id="bonus-pop" class="bonus-pop" role="status" aria-live="polite"></div>
         <div class="speed-lines" aria-hidden="true"></div>
         <div class="objective-card">
@@ -68,8 +70,9 @@
       <section id="garage" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="garage-title">
         <div class="garage-card">
           <div class="garage-header"><div><div class="eyebrow">TU PEQUEÑO GRAN VIAJE</div><h2 id="garage-title">¿Dónde rodamos hoy?</h2></div><button id="close-garage" class="icon-button" aria-label="Cerrar ciudades y taller">×</button></div>
-          <p class="garage-description">Seis ciudades de juguete, seis trazados diferentes. Elige cualquiera; gana medallas y completa turnos para mejorar a Roco.</p>
-          <div id="mode-list" class="equipment-list mode-list" aria-label="Seleccionar modo"><button class="equipment-card" data-mode="arcade" aria-pressed="true"><strong>Contrarreloj · 90 segundos</strong><span>Reparte para ganar tiempo. Miami Express: autopistas y salidas.</span></button><button class="equipment-card" data-mode="route" aria-pressed="false"><strong>Ruta libre · 3 entregas</strong><span>Sin cuenta atrás. Explora y cuida cada pedido.</span></button></div>
+          <p class="garage-description">Doce destinos de juguete. Explora las ciudades o acelera en siete autopistas continuas. Todos disponibles desde el primer turno.</p>
+          <div id="mode-list" class="equipment-list mode-list" aria-label="Seleccionar modo"><button class="equipment-card" data-mode="arcade" aria-pressed="true"><strong>Contrarreloj · 90 segundos</strong><span>Entregas = más tiempo. Rachas, objetivos y tu fantasma récord en autopistas.</span></button><button class="equipment-card" data-mode="route" aria-pressed="false"><strong>Ruta libre · 3 entregas</strong><span>Sin cuenta atrás. Explora la ciudad o prueba una carretera a tu ritmo.</span></button></div>
+          <div id="city-filters" class="city-filters" aria-label="Filtrar destinos"><button data-filter="all" aria-pressed="true">Todos · 12</button><button data-filter="city" aria-pressed="false">Ciudades</button><button data-filter="highway" aria-pressed="false">Autopistas</button></div>
           <div id="level-list" class="level-list" aria-label="Seleccionar ciudad"></div>
           <div class="garage-section-title"><h3>El taller de Roco</h3><span>ELIGE UN EQUIPO PARA TU TURNO</span></div>
           <div id="equipment-list" class="equipment-list" aria-label="Seleccionar equipo"></div>

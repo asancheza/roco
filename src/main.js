@@ -1,10 +1,11 @@
 import './style.css';
 import * as THREE from 'three';
 import { createWorld } from './world.js';
-import { STOPS, depotFor, stopForIndex, newGame, orderFor, targetFor, distanceToTarget, interact, resetPosition, step, resultFor, formatTime, interactionRadiusFor } from './game.js';
+import { STOPS, depotFor, stopForIndex, newGame, orderFor, targetFor, distanceToTarget, interact, resetPosition, step, resultFor, formatTime, canInteract } from './game.js';
 import { LEVELS, EQUIPMENT, BOOST_PADS, RAMPS, actorsAt, hazardBoxes } from './levels.js';
 import { emptyProfile, readProfile, writeProfile, recordRun, MEDALS } from './profile.js';
-import {highwayX,highwayYaw,highwayStop,isHighway} from './highway.js';
+import {highwayX,highwayYaw,highwayHeight,highwayStop,highwayRoute,HIGHWAY_ROUTES,isHighway} from './highway.js';
+import {newReplay,captureReplay,replayAt} from './replay.js';
 
 const $ = (id) => document.getElementById(id);
 let profile = emptyProfile();
@@ -19,11 +20,13 @@ try {
 }
 let selectedLevel = profile.unlocked;
 let selectedMode='arcade';
-const citySlugs=['bahia','madrid','sf','bangkok','rio','miami'];
+const citySlugs=['bahia','madrid','sf','bangkok','rio',...Object.values(HIGHWAY_ROUTES).map((route)=>route.slug)];
 const requestedCity=citySlugs.indexOf(new URLSearchParams(location.search).get('city'));
 if(requestedCity>=0) selectedLevel=requestedCity;
 let state = newGame(selectedLevel,profile.equipment,selectedMode);
 let world;
+let replay;
+let cityFilter='all';
 let cameraYaw = 0.58;
 let toastUntil = 0;
 let bonusUntil=0;
@@ -93,24 +96,27 @@ function renderGarage() {
   $('level-list').innerHTML=LEVELS.map((level,i)=>{
     const record=(selectedMode==='arcade'?profile.arcadeRecords:profile.records)[i];
     const recordText=record?`${MEDALS[record.medal]} · ${selectedMode==='arcade'?record.delivered+' entregas':formatTime(record.time)}<br>${record.score.toLocaleString('es-ES')} puntos`:'Tu primera vuelta te espera';
-    return `<button class="level-card" data-level="${i}" aria-pressed="${i===selectedLevel}"><span class="city-art" aria-hidden="true">${['☀','▥','≋','◇','♧','◒'][i]}</span><span class="route-number">0${i+1}</span><strong>${level.name}</strong><span class="route-subtitle">${recordText.includes('primera')?level.subtitle:level.limit*2+' × '+level.limit*2+' m · '+level.subtitle}</span><span class="route-record">${recordText}</span></button>`;
+    const highway=isHighway({level:i,mode:selectedMode});
+    const hidden=cityFilter==='highway'&&!highway||cityFilter==='city'&&highway;
+    return `<button class="level-card${hidden?' hidden':''}" data-level="${i}" aria-pressed="${i===selectedLevel}" data-theme="${level.theme}"><span class="city-art" aria-hidden="true">${['☀','▥','≋','◇','♧','◒','▤','⌁','≋','◠','▥','✧'][i]}</span><span class="route-number">${String(i+1).padStart(2,'0')} · ${highway?'EXPRESS':'CITY'}</span><strong>${level.name}</strong><span class="route-subtitle">${highway?'Carretera continua · ':''}${level.subtitle}</span><span class="route-record">${recordText}</span></button>`;
   }).join('');
   $('equipment-list').innerHTML=EQUIPMENT.map((gear)=>{
     const locked=gear.unlock>profile.unlocked;
     return `<button class="equipment-card" data-gear="${gear.id}" aria-pressed="${gear.id===profile.equipment}" ${locked?'disabled':''}><strong>${gear.name}${locked?' · bloqueado':''}</strong><span>${locked?`Completa ${LEVELS[gear.unlock-1].name} para desbloquearlo.`:gear.description}</span></button>`;
   }).join('');
   const level=LEVELS[selectedLevel];
-  $('level-goal').textContent=selectedMode==='arcade'
-    ?level.express?'Miami Express: autopista costera continua. W acelera, A/D cambia de carril y Shift da turbo. Entra en cada salida para entregar automáticamente y ganar 10–25 s.'
-    :'Empiezas con 90 s. Cada entrega suma 10–25 s. F recoge uno; G acepta dos. Oro: 6 entregas y 85% de cuidado.'
+  $('level-goal').textContent=isHighway({level:selectedLevel,mode:selectedMode})
+    ?`${highwayRoute(selectedLevel).name}: W acelera, A/D cambia de carril. Entra en cada salida: entrega automática. ${selectedMode==='arcade'?'Turbo + carretera limpia = Speed Flow, combos y objetivos.':'Tres entregas sin cuenta atrás.'}`
+    :selectedMode==='arcade'
+    ?'Empiezas con 90 s. Cada entrega suma 10–25 s. F recoge uno; G acepta dos. Oro: 6 entregas y 85% de cuidado.'
     :`Ruta sin reloj: tres entregas. Oro: menos de ${formatTime(level.gold)} y 85% de cuidado.`;
   for(const button of document.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed',String(button.dataset.mode===selectedMode));
   $('garage-save-note').textContent=storageError||'Récords y medallas guardados solo en este navegador.';
   $('city-name').textContent=level.city;
   $('city-time').textContent=level.time;
-  state.level=selectedLevel;
-  state.equipment=profile.equipment;
-  state.mode=selectedMode;
+  const phase=state.phase;
+  state=newGame(selectedLevel,profile.equipment,selectedMode);
+  state.phase=phase;
   if(world) world.configure(selectedLevel,selectedMode);
 }
 function openGarage() {
@@ -140,6 +146,7 @@ function closeGarage() {
 }
 function start() {
   state = newGame(selectedLevel,profile.equipment,selectedMode);
+  replay=isHighway(state)&&selectedMode==='arcade'?newReplay(state):null;
   world.configure(selectedLevel,selectedMode);
   state.phase = 'playing';
   keys.clear();
@@ -150,6 +157,7 @@ function start() {
   $('pause-panel').classList.add('hidden');
   $('garage').classList.add('hidden');
   $('hud').classList.remove('hidden');
+  $('turn-goals').open=viewportWidth>600;
   $('pause').classList.remove('hidden');
   document.body.classList.add('playing');
   cameraYaw = 0.58;
@@ -157,7 +165,7 @@ function start() {
   toast(`${LEVELS[state.level].name}: ${LEVELS[state.level].subtitle}`);
   $('city-name').textContent=LEVELS[state.level].city;
   $('city-time').textContent=LEVELS[state.level].time;
-  $('level-number').textContent=`CIUDAD 0${state.level+1} / 0${LEVELS.length}`;
+  $('level-number').textContent=`DESTINO ${String(state.level+1).padStart(2,'0')} / ${LEVELS.length}`;
   $('level-name').textContent=LEVELS[state.level].name;
   $('equipment-name').textContent=EQUIPMENT.find((gear)=>gear.id===state.equipment).name;
   updateUI();
@@ -181,6 +189,7 @@ function action(doubleOrder=false) {
   world.celebrate(state.x, state.z);
   beep(event.type);
   showBonus(event.bonus);
+  for(const bonus of event.bonuses??[]) {showBonus(bonus);toast(`${bonus.label}: +${bonus.points} puntos`);}
   if (event.type === 'pickup') toast(state.queuedParcel?'¡Pedido doble! Dos destinos sin volver a Miga.':`${event.parcel.name} para ${event.stop.customer}. ${LEVELS[state.level].express&&state.mode==='arcade'?'Carga asegurada. ¡Busca tu salida!':event.parcel.hint}`);
   else if (event.type === 'delivered') toast(`¡Entregado! ${event.seconds?'+'+event.seconds+' segundos. ':''}${event.express?'¡Siguiente salida!':event.nextDelivery?'Sigue al segundo destino.':'Vuelve a Miga por el siguiente.'}`);
   else finishTurn();
@@ -191,6 +200,9 @@ function finishTurn() {
     const arcade=state.mode==='arcade';
     const previous=(arcade?profile.arcadeRecords:profile.records)[state.level];
     profile=recordRun(profile,state);
+    if(arcade&&isHighway(state)&&replay?.samples.length>=2&&(!previous||result.score>=previous.score)) {
+      profile.ghosts[state.level]=replay.samples;
+    }
     persist();
     $('final-time').textContent = formatTime(state.elapsed);
     $('final-condition').textContent = `${result.average}%`;
@@ -203,7 +215,7 @@ function finishTurn() {
     $('medal-label').textContent=`${LEVELS[state.level].city} · ${result.medal==='none'?'TURNO TERMINADO':'MEDALLA DE '+MEDALS[result.medal].toUpperCase()}`;
     $('unlock-message').textContent=arcade?`${state.delivered} entregas · ${state.timeEarned} segundos extra ganados.${state.delivered<3?' Completa 3 entregas en un turno para abrir mejoras del taller.':''}`:state.level<LEVELS.length-1
       ? `${LEVELS[state.level+1].name} te espera. ${state.level===0?'Motor sport y batería XL disponibles en el taller.':state.level===1?'Suspensión pro disponible en el taller.':'¡Sigue encadenando entregas!'}`
-      : 'De Gran Vía a South Beach. ¡El mundo entero conoce a Roco!';
+      : 'De Gran Vía a las auroras de Islandia. ¡El mundo entero conoce a Roco!';
     $('record-message').textContent=!previous||result.score>previous.score?'¡Nuevo récord de puntos en este modo!':`Tu récord: ${previous.score.toLocaleString('es-ES')} puntos${arcade?' · '+previous.delivered+' entregas':' · mejor tiempo '+formatTime(profile.records[state.level].time)}`;
     $('save-notice').textContent=storageError||'Tu récord y tu medalla se han guardado en este navegador.';
     $('next-level').classList.toggle('hidden',state.level===LEVELS.length-1);
@@ -220,7 +232,7 @@ function updateUI() {
   const pickup = state.stage === 'pickup';
   const distance = Math.round(distanceToTarget(state));
   ui.delivered.textContent = state.delivered;
-  const arcade=state.mode==='arcade',express=arcade&&LEVELS[state.level].express;
+  const arcade=state.mode==='arcade',express=isHighway(state);
   ui.timer.textContent = formatTime(arcade?Math.ceil(state.timeLeft):state.elapsed);
   ui.timer.classList.toggle('urgent',arcade&&state.timeLeft<=15);
   $('timer-label').textContent=arcade?'TIEMPO RESTANTE':'TU TIEMPO';
@@ -231,7 +243,7 @@ function updateUI() {
   $('task-icon').textContent=pickup?'↗':parcel.icon;
   ui.distance.textContent = `${distance} m`;
   ui.progress.style.width = `${pickup ? 0 : state.condition}%`;
-  ui.progress.style.background = state.condition < 40 ? '#d88e78' : '#709461';
+  ui.progress.style.background = state.condition < 40 ? '#ee997f' : '#b7ee79';
   ui['cargo-label'].textContent = pickup ? 'SIN CARGA' : parcel.metric;
   ui['cargo-value'].textContent = pickup ? 'Listo para rodar' : `${Math.round(state.condition)}%`;
   $('parcel-hint').textContent=express?'W: acelera · A/D: carril · Shift: turbo. Entra en la salida: entrega automática. Si la pasas, sigue a la próxima.':pickup&&arcade?'F: un pedido · G: dos pedidos. Dos destinos sin volver a Miga.':pickup?'Círculos verdes = superturbo. Rampas verdes = atajos.':parcel.hint;
@@ -246,39 +258,49 @@ function updateUI() {
   $('rush-clock').textContent=pickup?'BUSCA TU PEDIDO':remaining?`PROPINA · ${remaining}s`:'SIN BONO DE TIEMPO';
   $('rush-clock').classList.toggle('urgent',!pickup&&remaining<10);
   ui.speed.innerHTML = `${Math.round(Math.hypot(state.vx, state.vz) * 3.6)} <small>km/h</small>`;
-  const near = distanceToTarget(state) <= interactionRadiusFor(state) && state.y <= 0.6 && state.phase === 'playing';
+  $('turn-goals').classList.toggle('hidden',!arcade);
+  $('flow-status').textContent=express?`SPEED FLOW · ${state.flows} · RACHA ${state.deliveryStreak}`:'OBJETIVOS DEL TURNO';
+  $('flow-fill').style.width=`${express?state.flowTimer/2.5*100:0}%`;
+  for(const [i,mission] of state.missions.entries()) {
+    const item=$(`goal-${i}`);
+    const value=mission.id==='distance'?`${(mission.value/1000).toFixed(1)} / 1,5 km`:`${mission.value} / ${mission.target}`;
+    item.textContent=`${mission.done?'✓ ':''}${mission.title} · ${mission.done?'+'+mission.reward:value}`;
+    item.classList.toggle('done',mission.done);
+  }
+  const near = canInteract(state);
   ui.interaction.classList.toggle('hidden', !near);
   $('double-order').classList.toggle('hidden',!near||!pickup||!arcade);
   ui['interaction-text'].textContent = pickup ? 'Recoger pedido' : `Entregar a ${stop.customer}`;
   ui['target-tag-label'].textContent = express?`SALIDA ${state.highwayExit+1}`:pickup ? 'MIGA · RECOGIDA' : stop.customer.toUpperCase();
   ui['target-tag-distance'].textContent = `${distance} m`;
   $('touch-interact').style.background = near ? '#d5fa76' : '';
+  $('touch-interact').style.color=near?'#18221b':'';
   drawMap();
 }
 function drawMap() {
   if(isHighway(state)) {
-    map.fillStyle='#91bfc0';map.fillRect(0,0,300,300);
-    map.fillStyle='#d5dfbc';map.fillRect(0,0,232,300);
+    map.fillStyle='#192b35';map.fillRect(0,0,300,300);
+    map.fillStyle='#222832';map.fillRect(0,0,232,300);
     const toMap=(x,z)=>[150+(x-state.x)*2.1,235+(z-state.z)*0.65];
-    map.strokeStyle='#7d9693';map.lineWidth=28;map.beginPath();
+    map.strokeStyle='#4c5562';map.lineWidth=28;map.beginPath();
     for(let i=0;i<=70;i++) {
-      const z=state.z+80-i*6,[x,y]=toMap(highwayX(z),z);
+      const z=state.z+80-i*6,[x,y]=toMap(highwayX(z,state.level),z);
       if(i===0)map.moveTo(x,y);else map.lineTo(x,y);
     }
     map.stroke();
-    const stop=highwayStop(state.highwayExit);
+    const stop=highwayStop(state.highwayExit,state.level);
     const [x,y]=toMap(stop.x,stop.z);
-    map.fillStyle='#678f4e';map.beginPath();map.arc(Math.max(15,Math.min(285,x)),Math.max(20,y),8,0,Math.PI*2);map.fill();
-    map.fillStyle='#29443f';map.beginPath();map.moveTo(150,225);map.lineTo(144,240);map.lineTo(156,240);map.closePath();map.fill();
-    map.font='700 11px system-ui';map.fillText('OCEAN EXPRESSWAY',16,285);
+    map.fillStyle='#b7ee79';map.beginPath();map.arc(Math.max(15,Math.min(285,x)),Math.max(20,y),8,0,Math.PI*2);map.fill();
+    map.fillStyle='#eef1f7';map.beginPath();map.moveTo(150,225);map.lineTo(144,240);map.lineTo(156,240);map.closePath();map.fill();
+    map.font='700 11px system-ui';map.fillText(highwayRoute(state.level).tag.toUpperCase(),16,285);
     return;
   }
   const scale = 118/(LEVELS[state.level].limit+2);
   const toMap = (x, z) => [150 + x * scale, 150 + z * scale];
   map.clearRect(0, 0, 300, 300);
-  map.fillStyle = '#d4e5dc'; map.fillRect(0, 0, 300, 300);
-  map.fillStyle = '#eee8d7'; map.fillRect(31, 31, 238, 238);
-  map.fillStyle = '#d4ceba';
+  map.fillStyle = '#192b35'; map.fillRect(0, 0, 300, 300);
+  map.fillStyle = '#252b33'; map.fillRect(31, 31, 238, 238);
+  map.fillStyle = '#3c434b';
   const layout=LEVELS[state.level].layout;
   if(layout) {
     for(const road of layout.roads) {
@@ -291,7 +313,7 @@ function drawMap() {
   }
   for (const box of world.obstacles.filter((item) => item.height > 5)) {
     const [x,z] = toMap(box.minX, box.minZ);
-    map.fillStyle = '#b7bda5';
+    map.fillStyle = '#545c63';
     map.fillRect(x, z, (box.maxX-box.minX)*scale, (box.maxZ-box.minZ)*scale);
   }
   if(!layout) {
@@ -302,7 +324,7 @@ function drawMap() {
   }
   for(const box of hazardBoxes(state.level,state.mode)) {
     const [x,z]=toMap(box.minX,box.minZ);
-    map.fillStyle=box.height>5?'#b7bda5':'#cc9169';map.fillRect(x-1,z-1,Math.max(2,(box.maxX-box.minX)*scale),Math.max(2,(box.maxZ-box.minZ)*scale));
+    map.fillStyle=box.height>5?'#545c63':'#cc9169';map.fillRect(x-1,z-1,Math.max(2,(box.maxX-box.minX)*scale),Math.max(2,(box.maxZ-box.minZ)*scale));
   }
   for(const ramp of RAMPS) {
     const [x,z]=toMap(ramp.x,ramp.z);
@@ -347,9 +369,9 @@ function moveCamera(dt, time) {
   const intro = state.phase === 'intro' || state.phase === 'menu';
   const narrow = viewportWidth < 600;
   if(isHighway(state)) {
-    cameraYaw=highwayYaw(state.z);
-    cameraGoal.set(state.x+Math.sin(cameraYaw)*23,8.5+state.y*0.2,state.z+Math.cos(cameraYaw)*23);
-    lookGoal.set(state.x-Math.sin(cameraYaw)*30,2,state.z-Math.cos(cameraYaw)*30);
+    cameraYaw=highwayYaw(state.z,state.level);
+    cameraGoal.set(state.x+Math.sin(cameraYaw)*23,8.5+highwayHeight(state.z+23,state.level)+state.y*.1,state.z+Math.cos(cameraYaw)*23);
+    lookGoal.set(state.x-Math.sin(cameraYaw)*30,2+highwayHeight(state.z-30,state.level),state.z-Math.cos(cameraYaw)*30);
   } else if (intro) {
     const yaw = 0.63 + (reducedMotion ? 0 : Math.sin(time * 0.07) * 0.035);
     const distance = Math.max(narrow?61:66,LEVELS[state.level].limit*1.35);
@@ -379,7 +401,7 @@ function frame(timestamp) {
   lastFrame = timestamp;
   const time = timestamp / 1000;
   if (state.phase === 'playing') {
-    if(isHighway(state)) cameraYaw=highwayYaw(state.z);
+    if(isHighway(state)) cameraYaw=highwayYaw(state.z,state.level);
     else {
       if (keys.has('KeyQ')) cameraYaw += dt * 1.7;
       if (keys.has('KeyE')) cameraYaw -= dt * 1.7;
@@ -404,13 +426,20 @@ function frame(timestamp) {
     if (event.pad) {beep('boost');toast('¡SUPERTURBO! 2,4 segundos de velocidad extra y batería recargada.');}
     if (event.ramp) {beep('hop');toast('¡Por el aire! Un atajo con estilo.');}
     for(const bonus of event.bonuses) showBonus(bonus);
+    if(replay)captureReplay(replay,state);
     if(event.missedExit) toast('Salida perdida. ¡Sigue hacia el próximo desvío!');
     if(event.expired) finishTurn();
-    else if(isHighway(state)&&distanceToTarget(state)<=interactionRadiusFor(state)&&state.y<=0.6) action();
+    else if(isHighway(state)&&canInteract(state)) action();
   }
   moveCamera(dt, time);
   const animationTime=['intro','menu'].includes(state.phase)?time:state.elapsed;
   const screen = world.animate(animationTime, state.phase === 'paused' ? 0 : dt, state, targetFor(state));
+  const ghostActive=isHighway(state)&&state.mode==='arcade'&&['playing','paused'].includes(state.phase);
+  const ghost=ghostActive?replayAt(profile.ghosts[state.level],state.elapsed):null;
+  world.showGhost(ghost);
+  $('ghost-status').classList.toggle('hidden',!ghostActive);
+  $('ghost-status').textContent=ghost?`TU RÉCORD · ${ghost.z>=state.z?'VAS DELANTE':'TE LLEVA'} ${Math.round(Math.abs(ghost.z-state.z))} m`
+    :profile.ghosts[state.level]?'Fantasma: turno récord finalizado':'Marca tu récord para activar el fantasma';
   world.renderer.render(world.scene, world.camera);
   if (!['intro','menu'].includes(state.phase)) {
     updateUI();
@@ -436,6 +465,13 @@ $('level-list').addEventListener('click',(event)=>{
   const button=event.target.closest('[data-level]');
   if(!button||button.disabled) return;
   selectedLevel=Number(button.dataset.level);
+  renderGarage();
+});
+$('city-filters').addEventListener('click',(event)=>{
+  const button=event.target.closest('[data-filter]');
+  if(!button)return;
+  cityFilter=button.dataset.filter;
+  for(const filter of document.querySelectorAll('[data-filter]'))filter.setAttribute('aria-pressed',String(filter===button));
   renderGarage();
 });
 $('mode-list').addEventListener('click',(event)=>{

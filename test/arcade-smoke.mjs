@@ -78,11 +78,16 @@ try {
   let profile=await page.evaluate(()=>window.__roco.profile());
   assert.equal(profile.arcadeRecords[5].delivered,1);
   assert.equal(profile.records[5],null);
+  assert.ok(profile.ghosts[5].length>2);
   await capture('roco-arcade-finished');
   await page.reload();
   await page.waitForFunction(()=>window.__roco?.renderer().calls>0);
   profile=await page.evaluate(()=>window.__roco.profile());
   assert.equal(profile.arcadeRecords[5].delivered,1);
+  await page.locator('#start').click();
+  await page.locator('#start-run').click();
+  await page.waitForFunction(()=>document.getElementById('ghost-status').textContent.includes('TU RÉCORD'));
+  await capture('roco-best-run-ghost');
   console.log('Timeout results and separate arcade records survive reload.');
 
   await page.setViewportSize({width:390,height:844});
@@ -90,18 +95,19 @@ try {
   await page.waitForFunction(()=>window.__roco?.renderer().calls>0);
   await page.locator('#start').click();
   await page.locator('#start-run').click();
-  for(let tick=0;tick<150;tick++) {
+  for(let tick=0;tick<220;tick++) {
     state=await snapshot();
+    if(state.queuedParcel)break;
     const dx=-20-state.x,dz=6-state.z;
-    if(Math.hypot(dx,dz)<2.2)break;
-    const x=dx*Math.cos(.58)-dz*Math.sin(.58),z=dx*Math.sin(.58)+dz*Math.cos(.58);
+    if(Math.hypot(dx,dz)<4)await page.keyboard.press('g');
+    const aimX=dx-state.vx*.12,aimZ=dz-state.vz*.12;
+    const x=aimX*Math.cos(.58)-aimZ*Math.sin(.58),z=aimX*Math.sin(.58)+aimZ*Math.cos(.58);
     const threshold=Math.max(Math.abs(x),Math.abs(z))*.42;
     await keys([...(x>threshold?['d']:x<-threshold?['a']:[]),...(z>threshold?['s']:z<-threshold?['w']:[])]);
     await page.waitForTimeout(75);
   }
   await keys([]);
   await page.waitForTimeout(200);
-  await page.locator('#double-order').click();
   assert.ok((await snapshot()).queuedParcel);
   assert.equal((await snapshot()).stage,'delivery');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

@@ -1,5 +1,5 @@
 import { LEVELS, EQUIPMENT, PARCELS, BOOST_PADS, actorsAt, hazardBoxes, rampAt } from './levels.js';
-import { highwayX,highwayStop,isHighway } from './highway.js';
+import { highwayX,highwayHeight,highwayStop,isHighway } from './highway.js';
 
 export const DEPOT = { x: -12, z: 8, name: 'Miga · café & pan' };
 export const STOPS = [
@@ -20,6 +20,7 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route') {
   const state={
     level, equipment, mode, capacity: gear.capacity,
     timeLeft:90,timeEarned:0,deliveryDistance:0,queuedParcel:null,highwayExit:0,
+    distance:0,flowTimer:0,flows:0,cleanDeliveries:0,deliveryStreak:0,
     phase: 'intro', stage: 'pickup', delivered: 0, elapsed: 0,
     condition: 100, battery: gear.capacity, scores: [], collisions: 0, parcelElapsed: 0,
     boostTimer: 0, boosting: false, padCooldowns: {}, boosts: 0, jumps: 0,
@@ -29,20 +30,28 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route') {
     heading: 0, hitCooldown: 0, hopHeld: false, lastSafe: { ...(LEVELS[level].spawn??SPAWN) },
   };
   if(isHighway(state)) {
-    state.x=highwayX(30);
+    state.x=highwayX(30,level);
     state.z=30;
+    state.y=highwayHeight(30,level);
     state.heading=Math.PI;
     state.stage='delivery';
-    state.deliveryDistance=Math.hypot(highwayStop(0).x-state.x,highwayStop(0).z-state.z);
+    state.deliveryDistance=Math.hypot(highwayStop(0,level).x-state.x,highwayStop(0,level).z-state.z);
     state.deliveryBudget=40;
     state.lastSafe={x:state.x,z:state.z};
   }
+  state.missions=[
+    {id:'deliveries',title:'Completa 3 entregas',target:3,value:0,done:false,reward:500},
+    isHighway(state)?{id:'flow',title:'Encadena 3 Speed Flow',target:3,value:0,done:false,reward:400}
+      :{id:'pads',title:'Activa 3 aceleradores',target:3,value:0,done:false,reward:400},
+    isHighway(state)?{id:'distance',title:'Recorre 1,5 km',target:1500,value:0,done:false,reward:600}
+      :{id:'care',title:'Entrega 2 pedidos al 90%',target:2,value:0,done:false,reward:600},
+  ];
   return state;
 }
 
 export function orderFor(state) {
   const order = LEVELS[state.level].orders[state.mode==='arcade'?state.delivered%STOPS.length:Math.min(state.delivered, STOPS.length - 1)];
-  return { ...PARCELS[order.type], type: order.type, stop: isHighway(state)?{...STOPS[order.stop],...highwayStop(state.highwayExit)}:stopForIndex(state.level,order.stop), stopIndex: order.stop };
+  return { ...PARCELS[order.type], type: order.type, stop: isHighway(state)?{...STOPS[order.stop],...highwayStop(state.highwayExit,state.level)}:stopForIndex(state.level,order.stop), stopIndex: order.stop };
 }
 
 export function stopForIndex(level,index) {
@@ -58,9 +67,13 @@ export function distanceToTarget(state) {
   return Math.hypot(target.x - state.x, target.z - state.z);
 }
 export function interactionRadiusFor(state) {return isHighway(state)?8:INTERACTION_RADIUS;}
+export function canInteract(state) {
+  const floor=isHighway(state)?highwayHeight(state.z,state.level):0;
+  return state.phase==='playing'&&distanceToTarget(state)<=interactionRadiusFor(state)&&Math.abs(state.y-floor)<=0.6;
+}
 
 export function interact(state, doubleOrder=false) {
-  if (state.phase !== 'playing' || distanceToTarget(state) > interactionRadiusFor(state) || state.y > 0.6) return null;
+  if (!canInteract(state)) return null;
   if (state.stage === 'pickup') {
     state.stage = 'delivery';
     state.condition = 100;
@@ -80,32 +93,50 @@ export function interact(state, doubleOrder=false) {
   const seconds=state.mode==='arcade'?Math.min(25,Math.max(10,Math.round(8+state.deliveryDistance/4+(tip>0?3:0)+(state.condition>=85?2:0)))):0;
   state.timeLeft+=seconds;
   state.timeEarned+=seconds;
-  const bonus=award(state,500+Math.round(state.condition*5)+tip,seconds?`ENTREGA · +${seconds}s`:tip>0?'ENTREGA EXPRESS':'PEDIDO ENTREGADO',true);
+  state.deliveryStreak+=1;
+  const streak=state.mode==='arcade'?Math.min(300,(state.deliveryStreak-1)*50):0;
+  const bonus=award(state,500+Math.round(state.condition*5)+tip+streak,seconds?`ENTREGA · +${seconds}s`:tip>0?'ENTREGA EXPRESS':'PEDIDO ENTREGADO',true);
   state.scores.push(Math.round(state.condition));
   state.delivered += 1;
+  if(state.condition>=90) state.cleanDeliveries+=1;
+  const bonuses=updateMissions(state);
   if(isHighway(state)) state.highwayExit+=1;
   state.happy = 2.5;
   if (state.mode!=='arcade'&&state.delivered === STOPS.length) {
     state.phase = 'finished';
-    return { type: 'finished', stop, bonus };
+    return { type: 'finished', stop, bonus,bonuses };
   }
   if(state.queuedParcel) {
     Object.assign(state,state.queuedParcel);
     state.queuedParcel=null;
-    return {type:'delivered',stop,bonus,seconds,nextDelivery:true};
+    return {type:'delivered',stop,bonus,bonuses,seconds,nextDelivery:true};
   }
-  if(state.mode==='arcade'&&LEVELS[state.level].express) {
+  if(isHighway(state)) {
     state.condition=100;
     state.parcelElapsed=0;
     const next=orderFor(state).stop;
     state.deliveryDistance=Math.hypot(next.x-state.x,next.z-state.z);
     state.deliveryBudget=20+state.deliveryDistance/LEVELS[state.level].speed*2.2;
-    return {type:'delivered',stop,bonus,seconds,nextDelivery:true,express:true};
+    return {type:'delivered',stop,bonus,bonuses,seconds,nextDelivery:true,express:true};
   }
   state.stage = 'pickup';
-  return { type: 'delivered', stop, bonus, seconds };
+  return { type: 'delivered', stop, bonus,bonuses, seconds };
 }
 
+function updateMissions(state) {
+  if(state.mode!=='arcade') return [];
+  const values={deliveries:state.delivered,flow:state.flows,distance:state.distance,pads:state.boosts,care:state.cleanDeliveries};
+  const bonuses=[];
+  for(const mission of state.missions) {
+    mission.value=Math.min(mission.target,values[mission.id]);
+    if(!mission.done&&mission.value>=mission.target) {
+      mission.done=true;
+      state.points+=mission.reward;
+      bonuses.push({points:mission.reward,label:'OBJETIVO COMPLETADO',combo:1});
+    }
+  }
+  return bonuses;
+}
 function award(state,amount,label,grow=false) {
   const points=Math.round(amount*state.combo);
   state.points+=points;
@@ -119,7 +150,7 @@ export function resetPosition(state) {
   state.z = state.lastSafe.z;
   state.vx = 0;
   state.vz = 0;
-  state.y = 0;
+  state.y = isHighway(state)?highwayHeight(state.z,state.level):0;
   state.vy = 0;
   state.boostTimer = 0;
   state.suspension = 0;
@@ -151,15 +182,16 @@ function advance(state, input, dt, obstacles) {
   }
   if (!dt) return event;
   const level = LEVELS[state.level];
-  const express=state.mode==='arcade'&&level.express;
+  const express=isHighway(state);
   const gear = EQUIPMENT.find((item) => item.id === state.equipment);
   state.elapsed += dt;
-  if(isHighway(state)&&state.z<highwayStop(state.highwayExit).z-90) {
+  if(isHighway(state)&&state.z<highwayStop(state.highwayExit,state.level).z-90) {
     state.highwayExit+=1;
     state.queuedParcel=null;
     state.condition=100;
     state.parcelElapsed=0;
-    const next=highwayStop(state.highwayExit);
+    state.deliveryStreak=0;
+    const next=highwayStop(state.highwayExit,state.level);
     state.deliveryDistance=Math.hypot(next.x-state.x,next.z-state.z);
     state.deliveryBudget=20+state.deliveryDistance/level.speed*2.2;
     event.missedExit=true;
@@ -216,7 +248,7 @@ function advance(state, input, dt, obstacles) {
     state.turn = Math.max(-1, Math.min(1, delta));
     state.heading += delta * (1 - Math.exp(-11 * dt));
   }
-  const surface=(x,z)=>isHighway(state)?{height:0,progress:0,ramp:null}:rampAt(x,z);
+  const surface=(x,z)=>isHighway(state)?{height:highwayHeight(z,state.level),progress:0,ramp:null}:rampAt(x,z);
   const before = surface(state.x, state.z);
   const grounded = state.y <= before.height + 0.02 && state.vy <= 0;
   if (input.hop && !state.hopHeld && grounded) {
@@ -238,7 +270,7 @@ function advance(state, input, dt, obstacles) {
   }
   if (state.y < support) state.y = support;
   let actorHit = false;
-  const blocked = (x, z) => (isHighway(state)?Math.abs(x-highwayX(z))>62||z>90:Math.abs(x)>level.limit||Math.abs(z)>level.limit)
+  const blocked = (x, z) => (isHighway(state)?Math.abs(x-highwayX(z,state.level))>62||z>90:Math.abs(x)>level.limit||Math.abs(z)>level.limit)
     || surface(x,z).height > Math.max(before.height, state.y) + 0.45
     || solids.some((box) => {
       const hit = box.height > state.y + 0.15 && circleHitsBox(x, z, box);
@@ -246,6 +278,7 @@ function advance(state, input, dt, obstacles) {
       return hit;
     });
   let hit = false;
+  const startX=state.x,startZ=state.z;
   const nextX = state.x + state.vx * dt;
   if (blocked(nextX, state.z)) { state.vx *= -0.22; hit = true; }
   else state.x = nextX;
@@ -253,6 +286,16 @@ function advance(state, input, dt, obstacles) {
   if (blocked(state.x, nextZ)) { state.vz *= -0.22; hit = true; }
   else state.z = nextZ;
   const after = surface(state.x, state.z);
+  state.distance+=Math.hypot(state.x-startX,state.z-startZ);
+  if(isHighway(state)&&grounded&&!event.hopped) {state.y=after.height;state.vy=0;}
+  if(state.mode==='arcade'&&isHighway(state)) {
+    const fast=velocity>level.speed*1.1&&state.vz<-level.speed*.8&&Math.abs(state.x-highwayX(state.z,state.level))<14&&!hit;
+    state.flowTimer=fast?state.flowTimer+dt:Math.max(0,state.flowTimer-dt*2);
+    if(state.flowTimer>=2.5) {
+      state.flowTimer=0;state.flows+=1;
+      event.bonuses.push(award(state,100,'SPEED FLOW',true));
+    }
+  }
   if (before.ramp && !after.ramp && before.progress > 0.75 && grounded && !event.hopped
     && (before.ramp.axis === 'x' ? state.vx : state.vz) * before.ramp.direction > 3) {
     state.y = Math.max(state.y, before.height);
@@ -286,6 +329,7 @@ function advance(state, input, dt, obstacles) {
     state.surprised = 0.8;
     state.suspensionV = -2;
     state.combo=1;
+    state.deliveryStreak=0;
     state.comboTimer=0;
     state.points=Math.max(0,state.points-100);
     if (state.stage === 'delivery'&&!express) {
@@ -315,10 +359,11 @@ function advance(state, input, dt, obstacles) {
   }
   state.suspensionV += (-state.suspension * 90 - state.suspensionV * 10) * dt;
   state.suspension = Math.max(-0.15, Math.min(0.15, state.suspension + state.suspensionV * dt));
-  if (state.y === 0 && !hit && !solids.some((box) => circleHitsBox(state.x,state.z,box)))
+  if (Math.abs(state.y-after.height)<0.02 && !hit && !solids.some((box) => circleHitsBox(state.x,state.z,box)))
     state.lastSafe = { x: state.x, z: state.z };
   event.hit = damagingHit;
   event.actor = damagingHit && actorHit;
+  event.bonuses.push(...updateMissions(state));
   return event;
 }
 
