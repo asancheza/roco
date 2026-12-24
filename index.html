@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b0b0f" />
+  <meta name="description" content="Roco: un arcade 3D de repartos. Conduce un pequeño robot por Madrid, San Francisco, Bangkok, Río y Miami. Gratis, directamente en tu navegador." />
+  <meta property="og:title" content="Roco — Pequeño robot. Grandes entregas." />
+  <meta property="og:description" content="Seis ciudades, seis ruedas y un pedido que no puede esperar. Un arcade 3D para jugar en el navegador." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <title>Roco — Pequeño robot. Grandes entregas.</title>
+  <link rel="stylesheet" href="/src/landing.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <header class="site-header">
+    <nav class="navigation" aria-label="Navegación principal">
+      <a class="wordmark" href="./" aria-label="Roco, inicio"><span class="logo-mark">r.</span>roco<span class="wordmark-tag">ARCADE</span></a>
+      <div class="nav-links"><a href="#cities">Ciudades</a><a href="#gameplay">El juego</a><a href="#controls">Controles</a><a href="https://github.com/asancheza/roco" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div>
+      <a class="button button-small" href="./play/">Jugar ahora <span>↗</span></a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero page-width">
+      <a class="release-tag" href="#cities"><span></span> CITY HOPPER <span class="release-divider">/</span> SEIS CIUDADES PARA RODAR <span>→</span></a>
+      <h1>Pequeño robot.<br /><span>Grandes entregas.</span></h1>
+      <p class="hero-copy">Gran Vía a toda velocidad. Un café que no puedes derramar.<br class="desktop-break" /> Un atajo que no deberías tomar. Bienvenido al turno de Roco.</p>
+      <div class="hero-actions"><a class="button button-primary" href="./play/">Empezar mi turno <span>↗</span></a><a class="button button-quiet" href="#cities">Explorar las ciudades <span>↓</span></a></div>
+      <div class="hero-meta"><span><i></i> 3D en tu navegador</span><span>Sin descargas</span><span>Teclado y controles táctiles</span></div>
+      <div class="game-window">
+        <div class="window-toolbar"><div class="window-dots"><i></i><i></i><i></i></div><span>roco / madrid / gran-vía</span><span class="window-status"><i></i> LISTO PARA REPARTIR</span></div>
+        <a class="game-preview" href="./play/?city=madrid" aria-label="Jugar a Roco en Madrid">
+          <img src="./images/madrid.png" width="1440" height="960" alt="Partida real de Roco en Madrid: robot de seis ruedas, Gran Vía y edificios de Callao." fetchpriority="high" />
+          <span class="preview-shade"></span>
+          <span class="preview-play"><span class="play-icon">▶</span><span>Tu primer pedido te espera.<small>Jugar en Madrid ↗</small></span></span>
+          <span class="preview-label">CAPTURA REAL DEL JUEGO · PROTOTIPO JUGABLE</span>
+        </a>
+      </div>
+      <div class="game-facts"><span><strong>06</strong> ciudades con personalidad</span><span><strong>90s</strong> para empezar tu turno</span><span><strong>×5</strong> multiplicador de combo</span><span><strong>00</strong> instalaciones</span></div>
+    </section>
+
+    <section id="gameplay" class="section page-width">
+      <div class="section-heading"><span class="section-label"><i></i> MÁS QUE LLEGAR A TIEMPO</span><h2>El camino también<br />cuenta puntos.</h2><p>No eres el más grande de la calle. Pero puedes ser el más ágil. Encuentra tu ruta, encadena maniobras y convierte un reparto en una pequeña aventura.</p></div>
+      <div class="feature-grid">
+        <article class="feature-card"><div class="feature-visual turbo-visual"><span>ϟ</span><i></i><i></i><i></i><span class="mini-tag">SUPERTURBO</span></div><span class="feature-number">01 / ACELERA</span><h3>Seis ruedas. Cero paciencia.</h3><p>Turbo recargable, aceleradores en la calle y mejoras de motor. Los mapas crecen y Roco aprende a correr.</p></article>
+        <article class="feature-card"><div class="feature-visual combo-visual"><span>×1 <b>→</b> ×3 <b>→</b> <em>×5</em></span><span class="mini-tag">EL ESTILO PAGA</span></div><span class="feature-number">02 / ENCADENA</span><h3>Un reparto más. Unos segundos más.</h3><p>Empiezas con 90 segundos. Cada entrega suma 10–25 segundos. Acepta dos pedidos y encadena puntos antes de que el reloj llegue a cero.</p></article>
+        <article class="feature-card"><div class="feature-visual cargo-visual"><span>☕</span><span>❄</span><span>△</span><span class="mini-tag">CADA PEDIDO ES DIFERENTE</span></div><span class="feature-number">03 / CUIDA</span><h3>Ese café tiene que llegar entero.</h3><p>El café se derrama, el helado se derrite y la pizza se enfría. Elige cuándo correr y cuándo levantar el pie.</p></article>
+      </div>
+    </section>
+
+    <section id="cities" class="section page-width">
+      <div class="section-heading city-heading"><div><span class="section-label"><i></i> TU PEQUEÑO GRAN VIAJE</span><h2>El mundo es<br />tu siguiente reparto.</h2></div><p>Seis escenarios con trazados propios. Desde una plaza junto al mar hasta avenidas más grandes, canales y playas. Reinterpretaciones de juguete, no mapas a escala.</p></div>
+      <div class="city-grid">
+        <a class="city-card coast" href="./play/?city=bahia"><div class="city-skyline"><span>☀</span><i></i><i></i><i></i><i></i></div><div class="city-card-copy"><span>01 · EL PRIMER TURNO</span><h3>Bahía Bonita <b>↗</b></h3><p>Una fuente, una plaza al sol y tu primera ruta. Aprende a rodar.</p></div></a>
+        <a class="city-card madrid" href="./play/?city=madrid"><img src="./images/madrid.png" width="1440" height="960" alt="Madrid reinterpretado en Roco." loading="lazy" /><div class="city-card-copy"><span>02 · ENTREGA EN GRAN VÍA</span><h3>Madrid <b>↗</b></h3><p>Callao, Plaza de España y la cúpula de Metrópolis. Un turno castizo.</p></div></a>
+        <a class="city-card sf" href="./play/?city=sf"><div class="city-skyline bridge"><span>≋</span><i></i><i></i><i></i><i></i></div><div class="city-card-copy"><span>03 · CRUZA LA BAHÍA</span><h3>San Francisco <b>↗</b></h3><p>Casas victorianas de colores y un puente rojo en el horizonte.</p></div></a>
+        <a class="city-card bangkok" href="./play/?city=bangkok"><div class="city-skyline temple"><span>◇</span><i></i><i></i><i></i><i></i></div><div class="city-card-copy"><span>04 · POR EL MERCADO</span><h3>Bangkok <b>↗</b></h3><p>Puestos, templos y un canal que te hará buscar otro camino.</p></div></a>
+        <a class="city-card rio" href="./play/?city=rio"><div class="city-skyline beach"><span>♧</span><i></i><i></i><i></i><i></i></div><div class="city-card-copy"><span>05 · BRISA DE IPANEMA</span><h3>Río de Janeiro <b>↗</b></h3><p>Fachadas de colores, palmeras y un paseo junto a la arena.</p></div></a>
+        <a class="city-card miami" href="./play/?city=miami"><img src="./images/miami.png" width="1440" height="960" alt="Miami Express: autopista costera continua con salidas de reparto." loading="lazy" /><div class="city-card-copy"><span>06 · SOUTH BEACH EXPRESS</span><h3>Miami Express <b>↗</b></h3><p>Autopista costera continua, desvíos de entrega y carga asegurada. Aquí manda la velocidad.</p></div></a>
+      </div>
+    </section>
+
+    <section id="controls" class="section page-width controls-section">
+      <div><span class="section-label"><i></i> LISTO EN UN MOMENTO</span><h2>Fácil de conducir.<br /><span>Difícil dejarlo.</span></h2><p>Recoge en Miga, sigue el marcador y entrega con F.<br />Tu mejor puntuación se guarda en este navegador.</p></div>
+      <div class="keyboard-card"><div><kbd>W A S D</kbd><span>Conduce · también con las flechas</span></div><div><kbd>SHIFT</kbd><span>Turbo recargable</span></div><div><kbd>ESPACIO</kbd><span>Salta y busca un atajo</span></div><div><kbd>F / G</kbd><span>Recoge o entrega / acepta dos pedidos</span></div><div><kbd>ARRASTRAR</kbd><span>Gira la cámara · Q / E también</span></div><div><kbd>ESC / R</kbd><span>Pausa / vuelve a una posición segura</span></div><p>Controles táctiles en pantallas pequeñas. Requiere WebGL 2.</p></div>
+    </section>
+    <section class="last-call page-width"><span class="section-label">EL PEDIDO NO SE VA A ENTREGAR SOLO.</span><h2>Nos vemos en la calle.</h2><p>Un pequeño robot. Un mapa por descubrir. Una vuelta más.</p><a class="button button-primary" href="./play/">Jugar gratis en el navegador <span>↗</span></a></section>
+  </main>
+  <footer class="site-footer page-width"><a class="wordmark" href="./"><span class="logo-mark">r.</span>roco</a><span>Un prototipo arcade en 3D. Hecho con Three.js.</span><a href="https://github.com/asancheza/roco" target="_blank" rel="noopener noreferrer">Código en GitHub ↗</a></footer>
+</body>
+</html>

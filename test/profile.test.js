@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newGame } from '../src/game.js';
+import { PROFILE_KEY, emptyProfile, readProfile, writeProfile, recordRun } from '../src/profile.js';
+import {LEVELS} from '../src/levels.js';
+
+function storage() {
+  const data=new Map();
+  return {getItem:(key)=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+}
+function finished(level=0,elapsed=60,scores=[100,100,100]) {
+  return {...newGame(level),phase:'finished',delivered:3,elapsed,scores};
+}
+test('completed cities unlock the next destination and preserve independent bests',()=>{
+  let profile=recordRun(emptyProfile(),finished());
+  const first=structuredClone(profile.records[0]);
+  assert.equal(profile.unlocked,1);
+  assert.equal(first.medal,'gold');
+  profile=recordRun(profile,finished(0,200,[50,50,50]));
+  assert.deepEqual(profile.records[0],first);
+  profile=recordRun(profile,finished(1));
+  assert.equal(profile.unlocked,2);
+  profile=recordRun(profile,finished(2));
+  assert.equal(profile.unlocked,3);
+  for(let level=3;level<LEVELS.length;level++) profile=recordRun(profile,finished(level));
+  assert.equal(profile.unlocked,LEVELS.length-1);
+  assert.ok(profile.records.every(Boolean));
+  assert.throws(()=>recordRun(profile,newGame()),/terminado/);
+});
+test('three-city progress migrates to six cities without losing records',()=>{
+  const local=storage();
+  const old=emptyProfile();
+  old.records=[{score:5000,time:80,average:90,medal:'gold'},null,null];
+  old.unlocked=1;
+  local.setItem(PROFILE_KEY,JSON.stringify(old));
+  const migrated=readProfile(local);
+  assert.equal(migrated.records.length,6);
+  assert.deepEqual(migrated.records[0],old.records[0]);
+});
+test('records and chosen equipment survive persistence',()=>{
+  const local=storage();
+  assert.deepEqual(readProfile(local),emptyProfile());
+  const profile={...recordRun(emptyProfile(),finished()),equipment:'sport'};
+  writeProfile(local,profile);
+  assert.deepEqual(readProfile(local),profile);
+});
+test('invalid or unavailable storage surfaces an error instead of faking a saved profile',()=>{
+  const local=storage();
+  local.setItem(PROFILE_KEY,'{broken');
+  assert.throws(()=>readProfile(local));
+  for(const partial of [{unlocked:7},{equipment:'sport'},{records:[null]},{records:[{score:20,time:-2,average:90,medal:'gold'},null,null]}]) {
+    local.setItem(PROFILE_KEY,JSON.stringify({...emptyProfile(),...partial}));
+    assert.throws(()=>readProfile(local),/formato/);
+  }
+  assert.throws(()=>writeProfile({setItem(){throw new Error('Storage blocked');}},emptyProfile()),/blocked/);
+});
+
+test('arcade records stay separate, survive reload and only unlock equipment after three deliveries',()=>{
+  const local=storage();
+  let profile=recordRun(emptyProfile(),{...newGame(0,'balanced','arcade'),phase:'finished',timeLeft:0,elapsed:90});
+  assert.equal(profile.unlocked,0);
+  assert.equal(profile.arcadeRecords[0].score,0);
+  assert.equal(profile.records[0],null);
+  profile=recordRun(profile,{...newGame(0,'balanced','arcade'),phase:'finished',timeLeft:0,delivered:6,elapsed:180,points:4000,scores:[90,90,90,90,90,90]});
+  assert.equal(profile.unlocked,1);
+  assert.equal(profile.arcadeRecords[0].medal,'gold');
+  assert.equal(profile.arcadeRecords[0].delivered,6);
+  writeProfile(local,profile);
+  assert.deepEqual(readProfile(local),profile);
+  const legacy={...profile};
+  delete legacy.arcadeRecords;
+  writeProfile(local,legacy);
+  assert.ok(readProfile(local).arcadeRecords.every((r)=>r===null));
+  assert.throws(()=>recordRun(profile,{...newGame(0,'balanced','arcade'),phase:'finished'}),/terminado/);
+});

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#eff0e7" />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <meta name="description" content="Roco: una pequena aventura de reparto en una ciudad junto al mar. Demo 3D jugable." />
+    <title>Jugar · Roco — Special delivery</title>
+  </head>
+  <body>
+    <canvas id="world" aria-label="Mundo 3D de Roco, robot repartidor"></canvas>
+    <div class="vignette"></div>
+    <header class="topbar">
+      <a class="brand" href="../" aria-label="Roco, inicio"><span class="brand-icon">r.</span>roco<span class="brand-dot">®</span></a>
+      <div class="location"><span class="live-dot"></span> <span id="city-name">BAHÍA BONITA</span> <span class="location-separator">/</span> <span id="city-time">09:00 · PASEO MATINAL</span></div>
+      <div class="top-actions">
+        <button id="sound" class="icon-button" aria-label="Activar sonido" aria-pressed="false" title="Sonido">♪<span id="sound-label">OFF</span></button>
+        <button id="pause" class="icon-button hidden" aria-label="Pausar partida" title="Pausa (Esc)">Ⅱ</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="intro" class="intro">
+        <div class="eyebrow"><span class="tiny-star">✳</span> PEQUEÑO ROBOT. GRAN DÍA.</div>
+        <h1>La felicidad<br />va sobre<br /><span>ruedas.</span></h1>
+        <p class="intro-description">De Gran Vía a South Beach. Seis ciudades, nuevos<br />atajos y un pequeño robot con muchas ganas.</p>
+        <button id="start" class="primary-button">Empezar mi turno <span>↗</span></button>
+        <div class="intro-note"><span class="key">W A S D</span> conduce <span class="note-divider"></span> sin instalaciones, solo juega</div>
+        <div class="edition">CITY HOPPER <span>006 — SEIS CIUDADES. SEIS RUEDAS.</span></div>
+      </section>
+
+      <section id="hud" class="hidden" aria-label="Estado de la partida">
+        <div class="run-stats">
+          <div class="stat"><span class="stat-label">ENTREGAS</span><strong><span id="delivered">0</span><span id="delivery-total" class="stat-muted"> / 3</span></strong></div>
+          <div class="stat-divider"></div>
+          <div class="stat"><span id="timer-label" class="stat-label">TIEMPO RESTANTE</span><strong id="timer">01:30</strong></div>
+        </div>
+        <div class="level-chip"><span id="level-number">NIVEL 01</span><strong id="level-name">Bahía Bonita</strong><small id="equipment-name">De serie</small></div>
+        <div class="arcade-score"><span>PUNTOS DEL TURNO</span><strong id="arcade-points">0</strong><div><span id="combo-pill">×1</span><span id="rush-clock">BUSCA TU PEDIDO</span></div><div class="combo-track"><span id="combo-fill"></span></div></div>
+        <div id="bonus-pop" class="bonus-pop" role="status" aria-live="polite"></div>
+        <div class="speed-lines" aria-hidden="true"></div>
+        <div class="objective-card">
+          <div class="objective-top"><span id="task-label">PRIMERA PARADA</span><span id="distance">0 m</span></div>
+          <div class="objective-main"><span id="task-icon" class="task-icon">↗</span><div><h2 id="task-title">Pasa por Miga</h2><p id="task-description">Recoge el primer pedido en la cafetería.</p></div></div>
+          <div class="progress-track"><span id="progress"></span></div>
+          <div class="cargo-row"><span id="cargo-label">SIN CARGA</span><span id="cargo-value">Listo para rodar</span></div>
+          <p id="parcel-hint" class="parcel-hint">Los círculos verdes del suelo te dan superturbo.</p>
+        </div>
+        <div class="map-card"><canvas id="minimap" width="300" height="300" aria-label="Minimapa del barrio"></canvas><div><span class="live-dot"></span> EL BARRIO ES TUYO</div></div>
+        <div class="bot-status"><span class="battery-icon">ϟ</span><div><div class="battery-caption"><span id="turbo-label">TURBO</span><span id="battery-value">100%</span></div><div class="battery-track"><span id="battery"></span></div></div><span id="speed">0 <small>km/h</small></span></div>
+        <div id="target-tag" class="target-tag" aria-hidden="true"><span id="target-tag-label">RECOGIDA</span><strong id="target-tag-distance">0 m</strong><span class="target-pointer"></span></div>
+        <div id="interaction" class="interaction hidden"><span class="key">F</span> <span id="interaction-text">Recoger pedido</span><button id="double-order" class="double-order hidden" aria-label="Aceptar dos pedidos">G · 2 pedidos</button></div>
+        <div class="controls"><span><kbd>W A S D</kbd> mover</span><span><kbd>SHIFT</kbd> turbo</span><span><kbd>ESPACIO</kbd> salto</span><span><kbd>ARRASTRAR</kbd> cámara</span><span><kbd>R</kbd> volver al camino</span></div>
+        <div id="toast" class="toast" role="status" aria-live="polite"></div>
+        <div class="touch-controls" aria-label="Controles táctiles">
+          <div class="dpad"><button data-key="KeyW" class="up" aria-label="Avanzar">↑</button><button data-key="KeyA" class="left" aria-label="Izquierda">←</button><button data-key="KeyS" class="down" aria-label="Retroceder">↓</button><button data-key="KeyD" class="right" aria-label="Derecha">→</button></div>
+          <div class="touch-actions"><button data-key="ShiftLeft" aria-label="Turbo">ϟ</button><button data-key="Space" aria-label="Saltar">↥</button><button id="touch-interact" aria-label="Recoger o entregar">F</button></div>
+        </div>
+      </section>
+
+      <section id="pause-panel" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="modal-card"><div class="eyebrow">UN RESPIRO AL SOL</div><h2 id="pause-title">Sin prisa,<br /><em>Roco.</em></h2><p>Tu turno está en pausa.</p><button id="resume" class="primary-button">Seguir rodando <span>↗</span></button><button id="restart" class="text-button">Reintentar ciudad</button><button id="pause-garage" class="text-button">Ciudades y taller</button></div>
+      </section>
+      <section id="finish" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="finish-title">
+        <div class="modal-card finish-card"><div id="medal-stamp" class="finish-stamp">★</div><div id="medal-label" class="eyebrow">TURNO COMPLETADO</div><h2 id="finish-title">Buen trabajo,<br /><em>pequeño.</em></h2><p id="unlock-message">Tres pedidos. Tres vecinos felices.</p><div class="finish-stats"><div><span>TIEMPO</span><strong id="final-time"></strong></div><div><span>CUIDADO MEDIO</span><strong id="final-condition"></strong></div><div><span>PUNTOS</span><strong id="final-score"></strong></div></div><div id="arcade-result" class="finish-stats hidden"><div><span>ENTREGAS</span><strong id="final-deliveries"></strong></div><div><span>TIEMPO GANADO</span><strong id="final-time-earned"></strong></div></div><p id="record-message" class="record-message"></p><button id="next-level" class="primary-button">Siguiente ciudad <span>↗</span></button><button id="again" class="secondary-button">Otra vuelta al barrio ↻</button><button id="finish-garage" class="text-button">Ciudades, récords y taller</button><p id="save-notice" class="save-notice" role="status"></p></div>
+      </section>
+      <section id="garage" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="garage-title">
+        <div class="garage-card">
+          <div class="garage-header"><div><div class="eyebrow">TU PEQUEÑO GRAN VIAJE</div><h2 id="garage-title">¿Dónde rodamos hoy?</h2></div><button id="close-garage" class="icon-button" aria-label="Cerrar ciudades y taller">×</button></div>
+          <p class="garage-description">Seis ciudades de juguete, seis trazados diferentes. Elige cualquiera; gana medallas y completa turnos para mejorar a Roco.</p>
+          <div id="mode-list" class="equipment-list mode-list" aria-label="Seleccionar modo"><button class="equipment-card" data-mode="arcade" aria-pressed="true"><strong>Contrarreloj · 90 segundos</strong><span>Reparte para ganar tiempo. Miami Express: autopistas y salidas.</span></button><button class="equipment-card" data-mode="route" aria-pressed="false"><strong>Ruta libre · 3 entregas</strong><span>Sin cuenta atrás. Explora y cuida cada pedido.</span></button></div>
+          <div id="level-list" class="level-list" aria-label="Seleccionar ciudad"></div>
+          <div class="garage-section-title"><h3>El taller de Roco</h3><span>ELIGE UN EQUIPO PARA TU TURNO</span></div>
+          <div id="equipment-list" class="equipment-list" aria-label="Seleccionar equipo"></div>
+          <div class="garage-bottom"><p id="level-goal"></p><button id="start-run" class="primary-button">Vamos a repartir <span>↗</span></button></div>
+          <p id="garage-save-note" class="save-notice">Los récords se guardan en este navegador.</p>
+        </div>
+      </section>
+      <p id="storage-notice" class="storage-notice hidden" role="status"></p>
+      <section id="error" class="modal-layer hidden" role="alert"><div class="modal-card"><h2>No pudimos arrancar.</h2><p id="error-text"></p><button id="reload" class="primary-button">Reintentar</button></div></section>
+    </main>
+    <div id="loading" class="loading"><span class="brand-icon">r.</span><p>Abriendo el barrio…</p></div>
+    <footer id="intro-footer"><span>HECHO PARA PERDERSE UN RATITO.</span><span>3D · ARCADE · BUEN ROLLO <span class="footer-flower">✳</span></span></footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
