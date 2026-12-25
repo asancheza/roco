@@ -157,7 +157,7 @@ try {
   assert.equal(state.course,'night-flow-v1');assert.equal(state.mix,0);assert.equal(state.vehicle,'roco');
   assert.match(await page.locator('#record-chase').innerText(),/YOUR FRIEND/);
   await page.keyboard.press('Escape');await page.locator('#pause-garage').click();
-  assert.equal(await page.locator('.course-card').count(),4);
+  assert.equal(await page.locator('.course-card').count(),5);
   await page.locator('[data-course=\"skyline-shift-v2\"]').click();
   state=await snapshot();assert.equal(state.vehicle,'car');assert.equal(state.level,10);
   await keys(['w','Shift']);await page.waitForTimeout(600);await keys();

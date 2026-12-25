@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {highwayX as centerX,highwayYaw as roadYaw,highwayHeight as roadHeight,highwayStop as exitAt,highwayFork as forkAt,highwayRoute,isHighway,HIGHWAY_WIDTH,highwayGuidance} from './highway.js';
-import {roadSection,SECTION_LENGTH,advancedCourse,courseDistrict} from './courses.js';
+import {roadSection,SECTION_LENGTH,advancedCourse,courseDistrict,poweredCourse} from './courses.js';
+import {powerObjects} from './powers.js';
 
 function createRouteWorld(scene,material,label,level,course=null) {
   const highwayX=(z)=>centerX(z,level,course),highwayYaw=(z)=>roadYaw(z,level,course);
@@ -90,6 +91,66 @@ function createRouteWorld(scene,material,label,level,course=null) {
     const mat=new THREE.MeshBasicMaterial({color:0xb7ee79,side:THREE.DoubleSide,transparent:true,opacity:.8,depthWrite:false});
     ownedMaterials.add(mat);
     arrows=new THREE.InstancedMesh(geometry,mat,10);arrows.frustumCulled=false;group.add(arrows);
+  }
+  let powerVisuals;
+  if(poweredCourse(course)) {
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const glowMaterial=(color,opacity=1)=>{
+      const mat=new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity===1});
+      ownedMaterials.add(mat);return mat;
+    };
+    const gold=glowMaterial(0xffd684),pink=glowMaterial(0xd1a4ed),cyan=glowMaterial(0x8ddce9);
+    const muted=glowMaterial(0xe6af7e),ring=new THREE.TorusGeometry(.7,.18,5,10);
+    const coins=new THREE.InstancedMesh(ring,gold,100);
+    const boxes=new THREE.InstancedMesh(new THREE.BoxGeometry(2,2,2),pink,8);
+    const mark=label('?','#f2e8ff','#4d2f66',128,128);ownedMaterials.add(mark);
+    const marks=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5,1.5),mark,8);
+    const discs=new THREE.InstancedMesh(new THREE.TorusGeometry(.65,.2,5,12),cyan,8);
+    for(const mesh of [coins,boxes,marks,discs]) {mesh.frustumCulled=false;group.add(mesh);}
+    const drones=Array.from({length:10},()=>{
+      const model=new THREE.Group(),core=new THREE.Mesh(new THREE.OctahedronGeometry(1.1),pink);
+      model.add(core);
+      for(const x of [-1.4,1.4])for(const z of [-.8,.8]) {
+        box(model,2,.18,.18,0x50667c,x/2,0,z);
+        const rotor=new THREE.Mesh(new THREE.TorusGeometry(.5,.09,4,10),cyan);
+        rotor.position.set(x,.2,z);rotor.rotation.x=Math.PI/2;model.add(rotor);
+      }
+      group.add(model);return {model,core};
+    });
+    const shield=new THREE.Mesh(new THREE.SphereGeometry(2.3,16,10),glowMaterial(0x8ddce9,.18));
+    const magnet=new THREE.Mesh(new THREE.TorusGeometry(12,.08,4,40),glowMaterial(0xb7ee79,.55));
+    magnet.rotation.x=Math.PI/2;
+    const trail=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.6),glowMaterial(0xffbc81,.7),8);
+    trail.frustumCulled=false;group.add(shield,magnet,trail);
+    const transform=new THREE.Object3D();
+    const draw=(mesh,items,height,scale=1,spin=true)=>{
+      mesh.count=items.length;
+      items.forEach((item,i)=>{
+        transform.position.set(item.x,highwayHeight(item.z)+height,item.z);
+        transform.rotation.set(0,!spin||reduced?0:stateTime*1.5+i,0);
+        transform.scale.setScalar(scale);transform.updateMatrix();mesh.setMatrixAt(i,transform.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate=true;
+    };
+    let stateTime=0;
+    powerVisuals=(state)=>{
+      stateTime=state.elapsed;
+      const objects=powerObjects(state),p=state.powers;
+      draw(coins,objects.coins,1.3);draw(boxes,objects.boxes,1.8);draw(discs,p.discs,1.6);
+      draw(marks,objects.boxes,3.7,1,false);
+      drones.forEach(({model,core},i)=>{
+        const drone=objects.drones[i];model.visible=Boolean(drone);
+        if(!drone)return;
+        model.position.set(drone.x,highwayHeight(drone.z)+1.8,drone.z);
+        model.rotation.z=reduced?0:Math.sin(stateTime*2+i)*.08;
+        core.material=drone.stunned?muted:pink;model.scale.setScalar(drone.hit?.85:1);
+      });
+      shield.visible=p.shield>0;shield.position.set(state.x,state.y+1.1,state.z);
+      magnet.visible=p.magnet>0;magnet.position.set(state.x,state.y+.35,state.z);
+      trail.visible=p.turbo>0&&state.boosting;
+      const speed=Math.hypot(state.vx,state.vz)||1;
+      draw(trail,Array.from({length:8},(_,i)=>({x:state.x-state.vx/speed*(2+i*.9),z:state.z-state.vz/speed*(2+i*.9)})),.8,.8);
+    };
   }
   const chunks=Array.from({length:12},()=>{
     const parent=new THREE.Group();
@@ -331,6 +392,7 @@ function createRouteWorld(scene,material,label,level,course=null) {
   },update(state) {
     group.visible=isHighway(state);
     if(!group.visible) return;
+    powerVisuals?.(state);
     const first=Math.floor(state.z/100)-8;
     for(let i=0;i<chunks.length;i++) {
       const chunk=chunks[i],index=first+i,base=index*100;

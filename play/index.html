@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#101116" />
     <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
-    <meta name="description" content="Eight rides, driver avatars and an autonomous AI taxi. Play 90-second skill runs or a four-minute harbor tour, with section records and shareable challenges." />
+    <meta name="description" content="Power Ride: surprise boxes, shields, superturbo, magnets and pulse discs against rival drones. Separate records, eight rides and a four-minute harbor tour." />
     <title>Play · Roco — Special delivery</title>
   </head>
   <body>
@@ -24,10 +24,10 @@
       <section id="intro" class="intro">
         <div class="eyebrow"><span class="tiny-star">✳</span> WORLD TOUR · FLEET EDITION</div>
         <h1>The world<br />needs one<br /><span>more run.</span></h1>
-        <p class="intro-description">Your next record starts on the highway. <br />Learn by driving. Lift at the apex. Turbo into the next run.</p>
+        <p class="intro-description">Choose a clean skill run or take Power Ride. <br />Collect surprises. Save your power. Make it count.</p>
         <button id="quick-play" class="primary-button">Quick play · 90s <span>↗</span></button>
         <p id="quick-note" class="quick-note">Straight into Tokyo. Fixed ride, changing goals. No garage, no extra time.</p>
-        <div class="intro-choices"><button id="start" class="secondary-button">Destinations and garage</button><button id="long-play" class="secondary-button">Harbor Tour · 4 min ↗</button></div>
+        <div class="intro-choices"><button id="start" class="secondary-button">Destinations and garage</button><button id="long-play" class="secondary-button">Harbor Tour · 4 min ↗</button><button id="power-play" class="secondary-button">Power Ride · 90s ↗</button></div>
         <p id="challenge-notice" class="quick-note hidden" role="status"></p>
         <div class="intro-note"><span class="key">W A S D</span> drive <span class="note-divider"></span> no installation, just play</div>
         <nav class="intro-routes" aria-label="Discover new routes"><a href="?city=tokyo"><strong>Tokyo <span>↗</span></strong><small>Midnight neon</small></a><a href="?city=route66"><strong>Route 66 <span>↗</span></strong><small>Open desert ahead</small></a><a href="?city=iceland"><strong>Iceland <span>↗</span></strong><small>Chase the northern lights</small></a></nav>
@@ -44,6 +44,7 @@
         <div class="arcade-score"><span>SHIFT SCORE</span><strong id="arcade-points">0</strong><div><span id="combo-pill">×1</span><span id="rush-clock">FIND YOUR ORDER</span></div><div class="combo-track"><span id="combo-fill"></span></div><p id="record-chase"></p></div>
         <aside id="driving-coach" class="driving-coach hidden" aria-label="Driving guidance"><span id="coach-label"></span><strong id="coach-text"></strong><small id="active-goal"></small><p id="split-status"></p></aside>
         <button id="autodrive-toggle" class="autodrive-toggle hidden" aria-pressed="false">Autodrive OFF · T</button>
+        <aside id="power-card" class="power-card hidden" aria-label="Power Ride item"><span id="power-counts"></span><strong id="power-name">EMPTY SLOT</strong><button id="power-use" disabled>USE · E</button><small id="power-effects"></small></aside>
         <details id="turn-goals" class="turn-goals" open aria-label="Shift goals"><summary><span id="flow-status">SHIFT GOALS</span><div class="flow-track"><span id="flow-fill"></span></div></summary><p id="goal-0"></p><p id="goal-1"></p><p id="goal-2"></p><p id="driving-line"></p><p id="ghost-status" class="ghost-status hidden"></p></details>
         <section id="job-board" class="job-board hidden" aria-label="Choose your highway job">
           <div id="job-board-label">CHOOSE YOUR JOB · 1 / 2</div>
@@ -81,6 +82,7 @@
           <div class="finish-stats"><div><span>TIME</span><strong id="final-time"></strong></div><div><span>AVERAGE CARE</span><strong id="final-condition"></strong></div><div><span>POINTS</span><strong id="final-score"></strong></div></div>
           <div id="arcade-result" class="finish-stats hidden"><div><span>DELIVERIES</span><strong id="final-deliveries"></strong></div><div><span>TIME EARNED</span><strong id="final-time-earned"></strong></div></div>
           <p id="record-message" class="record-message"></p><p id="run-advice"></p><p id="mastery-result" role="status"></p>
+          <p id="power-result" class="hidden"></p>
           <details id="section-results" class="section-results hidden"><summary>Where you gained and lost points</summary><p id="section-summary"></p><div><table><thead><tr><th>Section</th><th>Time</th><th>Points</th><th>vs best run</th><th>Driving</th></tr></thead><tbody id="section-rows"></tbody></table></div></details>
           <button id="again" class="primary-button">One more run ↻</button><button id="new-mix" class="secondary-button hidden">New course + goals ↗</button><button id="share-run" class="secondary-button hidden">Challenge a friend ↗</button>
           <input id="share-url" class="share-url hidden" type="url" readonly aria-label="Shareable challenge link" /><p id="share-status" role="status"></p>
@@ -91,8 +93,8 @@
         <div class="garage-card">
           <div class="garage-header"><div><div class="eyebrow">YOUR LITTLE BIG ADVENTURE</div><h2 id="garage-title">Where to today?</h2></div><button id="close-garage" class="icon-button" aria-label="Close destinations and garage">×</button></div>
           <p class="garage-description">Twelve toy-like destinations. Explore the cities or hit seven open-ended highways. All available from your first shift.</p>
-          <div class="garage-section-title"><h3>Quick runs + long tour</h3><span>SAME COURSE · SAME RIDE</span></div>
-          <p class="mastery-note">Three 90-second courses and a four-minute tour through downtown, harbor and coast. Brake with B or S, choose a technical cut or the faster main road. Section records and separate ghosts. Friendly competition, not a verified leaderboard.</p>
+          <div class="garage-section-title"><h3>Quick runs, Power Ride + long tour</h3><span>SAME COURSE · SAME RIDE</span></div>
+          <p class="mastery-note">Three skill courses, Power Ride and a four-minute tour. In Power Ride, collect surprise boxes and coins, then use your one item with E / USE. Shield, superturbo, magnet and pulse discs against rival drones. Powered records are separate; classic races stay unchanged.</p>
           <div id="course-list" class="course-list" aria-label="Choose a fixed-time course"></div>
           <div id="mode-list" class="equipment-list mode-list" aria-label="Select game mode"><button class="equipment-card" data-mode="arcade" aria-pressed="true"><strong>Time Attack · 90 seconds</strong><span id="arcade-mode-description">Every job adds time. Streaks, goals and your personal-best ghost on highways.</span></button><button class="equipment-card" data-mode="route" aria-pressed="false"><strong>Free ride · 3 stops</strong><span id="route-mode-description">No countdown. Three jobs at your own pace.</span></button></div>
           <div class="garage-section-title"><h3>Your fleet</h3><span>8 VEHICLES · 3 SERVICES</span></div>

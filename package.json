@@ -15,7 +15,8 @@
     "smoke:fleet": "node test/fleet-smoke.mjs",
     "smoke:loop": "node test/loop-smoke.mjs",
     "smoke:quick": "node test/quick-smoke.mjs",
-    "smoke:driving": "node test/driving-smoke.mjs"
+    "smoke:driving": "node test/driving-smoke.mjs",
+    "smoke:power": "node test/power-smoke.mjs"
   },
   "dependencies": {
     "three": "^0.180.0"

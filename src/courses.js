@@ -8,8 +8,13 @@ COURSES.push({id:'harbor-tour-v1',name:'Harbor Tour',level:5,vehicle:'car',advan
   description:'Four minutes: downtown avenues, working harbor and ocean coast.',
   sections:['launch','sweeper','tunnel','split','bridge','split','sweeper','tunnel','coast','sweeper','bridge','coast'],
   districts:['Downtown','Harbor','Coast']});
-export const QUICK_COURSES=COURSES.filter((course)=>course.advanced&&course.duration===90);
 export const LONG_COURSE='harbor-tour-v1';
+export const POWER_COURSE='power-ride-v1';
+COURSES.push({id:POWER_COURSE,name:'Power Ride',level:6,vehicle:'roco',advanced:true,powers:true,duration:90,
+  description:'Surprise boxes, coins and rival drones. One item: choose when to use it.',
+  sections:['launch','sweeper','tunnel','bridge','coast','split']});
+export const QUICK_COURSES=COURSES.filter((course)=>course.advanced&&course.duration===90&&!course.powers);
+export function poweredCourse(course) {return Boolean(course&&courseFor(course).powers);}
 export function courseDuration(course) {return course?courseFor(course).duration??90:90;}
 export function advancedCourse(course) {return Boolean(course&&courseFor(course).advanced);}
 export function courseDistrict(z,course) {
@@ -46,6 +51,11 @@ export function challengeKey(course,mix) {
 }
 export function courseGoals(mix,course=null) {
   if(!Number.isInteger(mix)||mix<0||mix>=MIXES.length)throw new RangeError('Unknown goal mix');
+  if(course===POWER_COURSE)return [
+    {id:'coins',title:`Collect ${[12,18,12][mix]} coins`,target:[12,18,12][mix],reward:600},
+    {id:'targets',title:`Pulse ${[2,1,3][mix]} rival drone${mix===1?'':'s'}`,target:[2,1,3][mix],reward:600},
+    {id:'deliveries',title:'Complete 2 jobs',target:2,reward:600},
+  ].map((goal)=>({...goal,value:0,done:false}));
   return MIXES[mix].map((goal)=>({...goal,
     ...(course===LONG_COURSE&&goal.id==='deliveries'?{title:'Complete 5 trips',target:5}:{}),
     value:0,done:false}));
@@ -57,6 +67,12 @@ export function roadSection(z,course) {
 }
 export function courseCoach(state) {
   if(!state.course)return '';
+  if(state.powers) {
+    if(state.elapsed<5)return 'W: drive · E / USE: your item. Collect a surprise box on the main road.';
+    if(state.powers.item==='pulse')return 'Pulse ready. Use E with a rival drone ahead; the disc tracks its target.';
+    if(state.powers.item)return 'One item equipped. Use E when it helps; occupied slots skip new boxes.';
+    return 'Coins recharge turbo. Collect a surprise box; dodge the rival drones.';
+  }
   if(advancedCourse(state.course)) {
     if(state.elapsed<5)return 'W / forward: drive. Shift: turbo. B / BRAKE: slow down.';
     if(state.routeLane==='cut')return 'Technical cut: stay on the cyan pavement. Shorter, narrower, no lane bonus.';

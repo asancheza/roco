@@ -1,6 +1,6 @@
 import {roadSection} from './courses.js';
 
-const totals=(state)=>({points:state.points,jobs:state.delivered,skills:state.forks+state.apexes+state.momentum,missed:state.missedExits});
+const totals=(state)=>({points:state.points,jobs:state.delivered,skills:state.forks+state.apexes+state.momentum+(state.powers?.targets??0),missed:state.missedExits});
 export function newSections(state) {
   return {index:0,time:0,start:totals(state),completed:[]};
 }
@@ -8,7 +8,7 @@ function sectionResult(state,time,partial=false) {
   const tracker=state.sections,start=tracker.start;
   return {index:tracker.index,kind:roadSection(20-tracker.index*300,state.course).kind,
     time,duration:time-tracker.time,score:state.points-start.points,jobs:state.delivered-start.jobs,
-    skills:state.forks+state.apexes+state.momentum-start.skills,missed:state.missedExits-start.missed,partial};
+    skills:totals(state).skills-start.skills,missed:state.missedExits-start.missed,partial};
 }
 export function trackSections(state,previousZ,previousTime) {
   if(!state.sections||state.sections.completed.length>=64)return;

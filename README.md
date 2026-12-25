@@ -36,6 +36,16 @@ The garage previews the actual selected 3D model. **Classic driver, Neon courier
 
 `npm run smoke:driving` uses real keyboard input for the new cut, braking, yellow apex, 90-second finish, section records and ghost gap. It checks responsive and touch controls, visible customization and reload, autonomous passenger service with manual takeover and no competitive writes, then drives the actual **four-minute** tour through all three districts. `ROCO_SCREENSHOTS` saves evidence; `ROCO_ASSETS=public/images` refreshes the current quick-run hero.
 
+## Power Ride: original items and rival drones
+
+**Power Ride** (`play/?challenge=power-ride-v1`) is a separate, fixed **90-second Tokyo / Roco** course, available from the play home and garage. It never adds items, drones or coins to classic courses. Its score, section records, ghost and share links use their own versioned challenge bank; old saves and records remain unchanged. Retry keeps the same goal mix; **New course + goals** rotates Power Ride goals without leaving the mode.
+
+Surprise boxes on the main road equip **one item**. An occupied slot skips new boxes. Press **E** or the **USE** button to activate it: **Bubble shield** protects the combo and cargo for eight seconds; **Super turbo** gives four seconds of extra speed without draining battery; **Coin magnet** attracts coins within thirteen units for eight seconds; **Pulse disc** tracks an unhit rival drone ahead within one hundred units, slowing it for six seconds and awarding 250 base points once per drone. A disc without a target still launches and expires, without a fake hit. Brake overrides superturbo.
+
+Three-lane coin rows award 25 base points and two battery each. Moving, swaying drones can cause soft contact, a lost combo and a 100-point penalty; shielded or stunned contact does not. The three goal mixes combine coins, pulsed drones and two deliveries. Boxes and drone paths are deterministic for the shared course and mix, not remote randomness. One-time pickups and hit rewards cannot be farmed by reversing. Active objects, projectile lifetimes and retired identifiers stay bounded; pause freezes item timers, drones and discs. Models, effects and sounds are original and procedural, with no external assets or services.
+
+`npm run smoke:power` uses real driving to equip and activate all four items, pulse two drones, complete two service exits and all goals, then wait for the actual 90-second finish. It verifies isolated records/ghosts, legacy save preservation, sharing and reload; checks desktop/tablet/phone HUD clearance; and uses real phone touch input to collect and activate a shield. `ROCO_SCREENSHOTS` saves evidence and `ROCO_ASSETS=public/images` refreshes the Power Ride hero.
+
 ## Classic modes: one more run
 
 Highway Time Attack offers two jobs without stopping: **1 / Local** takes the next exit; **2 / Express** skips to a further exit for an optional 800-base-point contract premium, multiplied by your combo. Rush deliveries must beat their displayed deadline; passenger and moving contracts need at least 95% care. Switching closes 100 units before the local exit and never resets cargo condition, elapsed job time or the original Local tip budget. Failing the premium condition still allows a standard fare on arrival. Ordinary completed jobs still add 10–25 seconds.

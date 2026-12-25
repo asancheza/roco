@@ -1,8 +1,9 @@
 import { LEVELS, EQUIPMENT, PARCELS, BOOST_PADS, actorsAt, hazardBoxes, rampAt } from './levels.js';
 import { highwayX,highwayHeight,highwayStop,highwayFork,highwayYaw,isHighway,HIGHWAY_EXIT_SPACING } from './highway.js';
 import {vehicleFor,serviceFor,DRIVING_FEEL} from './fleet.js';
-import {courseFor,challengeKey,courseGoals,roadSection,SECTION_LENGTH,courseDuration,advancedCourse} from './courses.js';
+import {courseFor,challengeKey,courseGoals,roadSection,SECTION_LENGTH,courseDuration,advancedCourse,poweredCourse} from './courses.js';
 import {newSections,trackSections} from './sections.js';
+import {newPowers,stepPowers} from './powers.js';
 
 export const DEPOT = { x: -12, z: 8, name: 'Miga · coffee & bread' };
 export const STOPS = [
@@ -63,6 +64,7 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehic
   ];
   if(course)state.missions=courseGoals(mix,course);
   if(advancedCourse(course))state.sections=newSections(state);
+  if(poweredCourse(course))state.powers=newPowers();
   return state;
 }
 
@@ -195,7 +197,8 @@ function updateMissions(state) {
   if(state.mode!=='arcade') return [];
   const values={deliveries:state.delivered,flow:state.flows,distance:state.distance,pads:state.boosts,care:state.cleanDeliveries,
     precision:state.forks+state.apexes,forks:state.forks,chain:state.bestCleanChain,apexes:state.apexes,
-    momentum:state.momentum,contracts:state.contracts,combo:state.peakCombo};
+    momentum:state.momentum,contracts:state.contracts,combo:state.peakCombo,
+    coins:state.powers?.coins??0,targets:state.powers?.targets??0};
   const bonuses=[];
   for(const mission of state.missions) {
     mission.value=Math.min(mission.target,values[mission.id]);
@@ -295,7 +298,8 @@ function advance(state, input, dt, obstacles) {
   const length = Math.hypot(input.x, input.z);
   const braking=advanced&&Boolean(input.brake);
   state.braking=braking;
-  const boosting = !braking&&length > 0 && (state.boostTimer > 0 || (input.boost && state.battery > 1));
+  const superTurbo=state.powers?.turbo>0;
+  const boosting = !braking&&length > 0 && (superTurbo||state.boostTimer > 0 || (input.boost && state.battery > 1));
   state.boosting = boosting;
   const wet = !express&&state.y < 0.3 && level.puddles.some((p) => Math.hypot(state.x-p.x,state.z-p.z) < p.radius);
   const section=state.course?roadSection(state.z,state.course):null;
@@ -318,8 +322,8 @@ function advance(state, input, dt, obstacles) {
   if(advanced&&oldGrip<1&&state.grip===1&&Math.hypot(state.vx,state.vz)>5)state.gripRecovery=.65;
   state.routeLane=followingFork?'cut':expressLane?'express':shoulder?'shoulder':'road';
   const speed = (boosting ? (level.turbo + gear.turbo + (state.boostTimer > 0 ? 2 : 0))*vehicle.turbo : baseSpeedFor(state))
-    * (wet ? 0.78 : shoulder?.65:1)*(expressLane?1.1:1);
-  const draining = boosting && state.boostTimer === 0;
+    * (wet ? 0.78 : shoulder?.65:1)*(expressLane?1.1:1)*(superTurbo?1.25:1);
+  const draining = boosting && state.boostTimer === 0&&!superTurbo;
   state.battery = Math.max(0, Math.min(state.capacity, state.battery + (draining ? -28 : 17) * dt));
   const response=advanced?(braking?feel.brake:length?feel.throttle*(turning&&boosting&&!followingFork?.5:1):4)
     :(wet ? 2.4 : length ? 6.3*(turning&&boosting&&!followingFork?.5:1) : 10)*vehicle.handling;
@@ -461,7 +465,10 @@ function advance(state, input, dt, obstacles) {
     state.y = after.height;
     state.vy = 0;
   }
-  const damagingHit = hit && velocity > 3 && state.hitCooldown === 0;
+  const powers=stepPowers(state,dt,award);
+  event.bonuses.push(...powers.bonuses);
+  if(powers.hit&&!(state.powers.shield>0)) {hit=true;state.vx*=.65;state.vz*=.65;}
+  const damagingHit = hit && velocity > 3 && state.hitCooldown === 0&&!(state.powers?.shield>0);
   if (damagingHit) {
     state.hitCooldown = 1;
     state.collisions += 1;
@@ -490,7 +497,7 @@ function advance(state, input, dt, obstacles) {
   if (state.stage === 'delivery') {
     state.parcelElapsed += dt;
     if(state.queuedParcel) state.queuedParcel.parcelElapsed+=dt;
-    if(!express||service.id!=='parcel') {
+    if((!express||service.id!=='parcel')&&!(state.powers?.shield>0)) {
       for(const [cargo,parcel] of [[state,orderFor(state)],...(state.queuedParcel?[[state.queuedParcel,orderFor({...state,delivered:state.delivered+1})]]:[])]) {
         const spill=parcel.type==='coffee'?Math.max(0,lateral-17)*.16*protection
           :parcel.type==='passenger'?(Math.max(0,lateral-20)*.1+Math.max(0,-state.acceleration-25)*.025)*protection
@@ -512,7 +519,7 @@ function advance(state, input, dt, obstacles) {
 
 export function step(state,input,dt,obstacles=[]) {
   dt=Math.max(0,Math.min(dt,0.05));
-  const speed=Math.max(Math.hypot(state.vx,state.vz),(LEVELS[state.level].turbo+6)*vehicleFor(state.vehicle).turbo);
+  const speed=Math.max(Math.hypot(state.vx,state.vz),(LEVELS[state.level].turbo+6)*vehicleFor(state.vehicle).turbo*(state.powers?.turbo>0?1.25:1));
   const count=Math.max(1,Math.ceil(speed*dt/0.3));
   const combined={hit:false,hopped:false,pad:false,ramp:false,landed:false,actor:false,expired:false,missedExit:false,bonuses:[]};
   for(let i=0;i<count;i++) {

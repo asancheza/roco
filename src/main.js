@@ -9,9 +9,10 @@ import {newReplay,captureReplay,replayAt,replayTimeAtZ} from './replay.js';
 import {VEHICLES,vehicleFor,serviceFor} from './fleet.js';
 import {COSMETICS,AVATARS,LIVERIES,masteryFor,masteryTitle,unlockedCosmetic,equipCosmetic,equipStyle,runAdvice} from './mastery.js';
 import {createDrivingAudio} from './driving-audio.js';
-import {QUICK_COURSES,LONG_COURSE,courseFor,challengeKey,roadSection,courseCoach,readChallengeLink,challengeURL,courseDuration,advancedCourse,courseDistrict} from './courses.js';
+import {QUICK_COURSES,LONG_COURSE,POWER_COURSE,courseFor,challengeKey,roadSection,courseCoach,readChallengeLink,challengeURL,courseDuration,advancedCourse,courseDistrict} from './courses.js';
 import {sectionResults} from './sections.js';
 import {canAutodrive,setAutodrive,autodriveInput} from './autodrive.js';
+import {POWER_ITEMS,usePower} from './powers.js';
 
 const $ = (id) => document.getElementById(id);
 let profile = emptyProfile();
@@ -91,7 +92,8 @@ function toast(message) {
 }
 function showBonus(bonus) {
   if(!bonus) return;
-  $('bonus-pop').textContent=`${bonus.label} +${bonus.points.toLocaleString('en-US')} · ×${bonus.combo}`;
+  if(bonus.label==='COIN')return;
+  $('bonus-pop').textContent=bonus.points?`${bonus.label} +${bonus.points.toLocaleString('en-US')} · ×${bonus.combo}`:bonus.label;
   $('bonus-pop').classList.add('visible');
   bonusUntil=performance.now()+1800;
 }
@@ -127,7 +129,7 @@ function persist() {
 }
 function renderGarage() {
   const mix=profile.quickRuns%3;
-  $('course-list').innerHTML=[...QUICK_COURSES,courseFor(LONG_COURSE)].map((course)=>{
+  $('course-list').innerHTML=[...QUICK_COURSES,courseFor(LONG_COURSE),courseFor(POWER_COURSE)].map((course)=>{
     const record=profile.challenges[challengeKey(course.id,mix)];
     return `<button class="course-card" data-course="${course.id}"><strong>${course.name} ↗</strong><span>${courseDuration(course.id)}s · ${vehicleFor(course.vehicle).name} · goal mix ${mix+1}</span><small>${course.description}</small><span>${record?`Best: ${record.score.toLocaleString('en-US')} points`:'Fixed equipment · your first record'}</span></button>`;
   }).join('');
@@ -192,7 +194,7 @@ function openGarage() {
   $('pause').classList.add('hidden');
   $('intro').classList.add('hidden');
   $('intro-footer').classList.add('hidden');
-  document.body.classList.remove('playing','boosting','quick-run','modern-run','braking','grip-recovered');
+  document.body.classList.remove('playing','boosting','quick-run','modern-run','braking','grip-recovered','power-run');
   cameraReady=false;
   renderGarage();
   $('close-garage').focus();
@@ -227,6 +229,7 @@ function start() {
   document.body.classList.toggle('highway-run',isHighway(state));
   document.body.classList.toggle('quick-run',Boolean(state.course));
   document.body.classList.toggle('modern-run',advancedCourse(state.course));
+  document.body.classList.toggle('power-run',Boolean(state.powers));
   $('touch-brake').classList.toggle('hidden',!advancedCourse(state.course));
   for(const button of document.querySelectorAll('[data-key="KeyS"]'))button.setAttribute('aria-label',advancedCourse(state.course)?'Brake, then reverse':'Reverse');
   $('share-url').classList.add('hidden');$('share-status').textContent='';
@@ -280,6 +283,15 @@ function toggleAutodrive() {
   toast(state.autoDriving?'Autodrive ON. Choose jobs with 1 / 2. Steer to take over. No records or mastery.':'Manual control. This assisted ride remains outside records and mastery.');
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
 }
+function activateItem() {
+  if(!state.powers||state.phase!=='playing')return;
+  const item=usePower(state);
+  if(!item){toast('Empty slot. Collect a surprise box on the main road.');return;}
+  beep(item.id==='pulse'?'flow':'boost');
+  toast(`${item.name}${item.duration?` · ${item.duration} seconds`:'. Aim for a rival drone ahead.'}`);
+  updateUI();
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+}
 function acceptJob(id) {
   if(!chooseJob(state,id))return;
   beep('pickup');
@@ -330,6 +342,8 @@ function finishTurn() {
       ? `${LEVELS[state.level+1].name} is waiting. ${state.level===0?'Sport motor and XL battery are now available in the garage.':state.level===1?'Pro suspension is now available in the garage.':'Keep the streak going!'}`
       : 'From Gran Vía to the northern lights. The whole world knows Roco!';
     if(state.course)$('unlock-message').textContent=`${courseFor(state.course).name} · goal mix ${state.mix+1} · ${courseDuration(state.course)}s fixed. Gold: all 3 goals, ${state.course===LONG_COURSE?5:2} jobs and 90% care.`;
+    $('power-result').classList.toggle('hidden',!state.powers);
+    if(state.powers)$('power-result').textContent=`${state.powers.coins} coins · ${state.powers.targets} drones pulsed · ${state.powers.boxes} surprise boxes. Power Ride records only; classic records are unchanged.`;
     const rows=sectionResults(state),oldRows=previous?.sections??[],bests=previous?.sectionBests??[];
     $('section-results').classList.toggle('hidden',!state.sections);
     $('section-summary').textContent='Compared with the same sections in your personal-best run. Partial sections are not section records.';
@@ -368,6 +382,17 @@ function finishTurn() {
     drivingAudio?.silence();
 }
 function updateUI() {
+  $('power-card').classList.toggle('hidden',!state.powers||state.phase==='finished');
+  if(state.powers) {
+    const p=state.powers,item=POWER_ITEMS.find((entry)=>entry.id===p.item);
+    $('power-name').textContent=item?.name??'EMPTY SLOT';
+    $('power-use').disabled=!item||state.phase!=='playing';
+    $('power-use').textContent=item?`USE · E`:'FIND A BOX';
+    $('power-counts').textContent=`POWER RIDE · ${p.coins} COINS · ${p.targets} HITS`;
+    const active=POWER_ITEMS.filter((entry)=>entry.duration&&p[entry.id]>0);
+    $('power-effects').textContent=active.length?active.map((entry)=>`${entry.name}: ${p[entry.id].toFixed(1)}s`).join(' · ')
+      :item?'One slot. Use it before collecting another box.':'Boxes on the main road. Dodge drones or pulse them.';
+  }
   const parcel = orderFor(state);
   const service=serviceFor(state);
   const stop = parcel.stop;
@@ -638,14 +663,14 @@ function frame(timestamp) {
       event.bonuses.push(...next.bonuses);
     }
     jumpRequested = false;
-    if (event.hit) { beep('hit'); toast(event.actor?'Coming through! Share the sidewalk.':state.stage === 'delivery' ? `Oops! ${orderFor(state).hint}` : 'That way is blocked! Look for a gap.'); }
+    if (event.hit) { beep('hit'); toast(state.powers?'Drone or road contact! Dodge ahead; a shield protects your combo.':event.actor?'Coming through! Share the sidewalk.':state.stage === 'delivery' ? `Oops! ${orderFor(state).hint}` : 'That way is blocked! Look for a gap.'); }
     if (event.hopped) beep('hop');
     if (event.pad) {beep('boost');toast('SUPERBOOST! 2.4 seconds of extra speed and a battery top-up.');}
     if (event.ramp) {beep('hop');toast('Airborne! A shortcut with style.');}
     for(const bonus of event.bonuses) {
       showBonus(bonus);
       if(bonus.label==='TURBO FORK') {beep('boost');world.celebrate(state.x,state.z,state.y);}
-      else if(['SPEED FLOW','CLEAN CORNER','YELLOW APEX','FAST EXIT'].includes(bonus.label))beep('flow');
+      else if(['SPEED FLOW','CLEAN CORNER','YELLOW APEX','FAST EXIT','DRONE PULSED'].includes(bonus.label))beep('flow');
     }
     if(replay)captureReplay(replay,state);
     if(event.missedExit) toast('Missed exit. Keep going to the next one!');
@@ -688,9 +713,12 @@ $('course-list').addEventListener('click',(event)=>{
   if(button)startCourse(button.dataset.course);
 });
 $('new-mix').addEventListener('click',()=>{
+  if(state.powers){startCourse(POWER_COURSE,(state.mix+1)%3);return;}
   const next=(QUICK_COURSES.findIndex((course)=>course.id===state.course||course.level===state.level)+1)%QUICK_COURSES.length;
   startCourse(QUICK_COURSES[next].id,(state.mix+1)%3);
 });
+$('power-play').addEventListener('click',()=>startCourse(POWER_COURSE));
+$('power-use').addEventListener('click',activateItem);
 $('share-run').addEventListener('click',shareRun);
 $('start-run').addEventListener('click', start);
 $('close-garage').addEventListener('click', closeGarage);
@@ -783,6 +811,7 @@ window.addEventListener('keydown', (event) => {
   event.preventDefault();
   if (event.code === 'Escape' && !event.repeat) { pause(); return; }
   if (state.phase !== 'playing') return;
+  if(state.powers&&event.code==='KeyE') {if(!event.repeat)activateItem();return;}
   if(event.code==='KeyT'&&!event.repeat){toggleAutodrive();return;}
   if(state.autoDriving&&['KeyW','KeyA','KeyS','KeyD','KeyB','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code)) {
     setAutodrive(state,false);toast('You have control. This assisted ride has no records or mastery.');

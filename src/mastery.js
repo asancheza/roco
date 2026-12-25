@@ -53,6 +53,9 @@ export function recordMastery(profile,state) {
   return {...profile.mastery,[state.vehicle]:next};
 }
 export function runAdvice(state) {
+  if(state.powers)return !state.powers.targets?'Save a pulse disc for a rival drone ahead. Dodge drones when your slot is empty.'
+    :state.powers.coins<12?'Use the magnet near the coin rows. Every coin adds points and recharges turbo.'
+    :'Keep your combo with the shield, choose your next item and take the green service exits.';
   if(state.course) {
     if(!state.delivered)return 'The clock is fixed. Take a green exit for points; jobs do not add time in Quick runs.';
     if(state.missedExits)return 'Move into the green exit earlier. Retry the same course to learn its lines.';
