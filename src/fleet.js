@@ -6,6 +6,7 @@ export const VEHICLES = [
   {id:'offroad',name:'4x4 Explorer',service:'passenger',description:'Sturdy and steady. Less twitch, more protection.',speed:1.02,turbo:1.05,handling:.85,protection:.55,radius:.9,color:0xa6cba3},
   {id:'cyber',name:'Cyber pickup',service:'passenger',description:'Sharp angles, big turbo and wider turns.',speed:1.1,turbo:1.2,handling:.8,protection:.65,radius:.9,color:0xbac7d3},
   {id:'truck',name:'Moving truck',service:'moving',description:'Heavier, well protected and built for better-paying jobs.',speed:.9,turbo:.96,handling:.7,protection:.7,radius:.95,color:0x96aee0},
+  {id:'robotaxi',name:'AI taxi',service:'passenger',description:'A driverless taxi with local Autodrive on highways. Choose the jobs or take manual control. Assisted rides do not set records.',speed:1.1,turbo:1.08,handling:1.1,protection:.9,radius:.83,color:0x8dd9de},
 ];
 
 export const SERVICES = {
@@ -22,3 +23,14 @@ export function vehicleFor(id='roco') {
   return vehicle;
 }
 export function serviceFor(state) {return SERVICES[vehicleFor(state.vehicle).service];}
+
+export const DRIVING_FEEL={
+  roco:{throttle:5.8,brake:8,lean:.14,pitch:.07},
+  bike:{throttle:8.2,brake:12,lean:.35,pitch:.09},
+  moto:{throttle:7,brake:10,lean:.4,pitch:.11},
+  car:{throttle:4.9,brake:7,lean:.1,pitch:.07},
+  offroad:{throttle:4.3,brake:6.2,lean:.12,pitch:.1},
+  cyber:{throttle:3.9,brake:5.8,lean:.08,pitch:.06},
+  truck:{throttle:3.3,brake:4.8,lean:.07,pitch:.05},
+  robotaxi:{throttle:5.2,brake:8,lean:.08,pitch:.06},
+};

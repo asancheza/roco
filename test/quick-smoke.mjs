@@ -6,7 +6,7 @@ import {highwayX,highwayYaw,highwayStop,highwayFork,highwayHeight} from '../src/
 import {roadSection} from '../src/courses.js';
 
 const base=(process.env.ROCO_URL||'http://127.0.0.1:5173').replace(/\/$/,'');
-const browser=await chromium.launch();
+const browser=await chromium.launch({args:process.platform==='darwin'?['--use-angle=metal']:[]});
 const context=await browser.newContext({viewport:{width:1440,height:960},locale:'es-ES'});
 await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(base).origin});
 const page=await context.newPage(),errors=[],held=new Set();
@@ -63,7 +63,7 @@ async function serviceExit(index) {
   assert.fail('Automatic service was not reached');
 }
 try {
-  await page.goto(`${base}/play/`);
+  await page.goto(`${base}/play/?challenge=night-flow-v1&mix=0`);
   await page.waitForFunction(()=>window.__roco?.renderer().calls>0);
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   for(const [width,height] of [[1440,960],[768,960],[640,640],[601,640],[390,844],[390,667]]) {
@@ -142,11 +142,11 @@ try {
   await capture('quick-finish-and-share');
   await page.locator('#new-mix').click();
   state=await snapshot();
-  assert.equal(state.course,'atlantic-line-v1');assert.equal(state.mix,1);assert.equal(state.vehicle,'moto');
+  assert.equal(state.course,'atlantic-line-v2');assert.equal(state.mix,1);assert.equal(state.vehicle,'moto');
   await keys(['w','Shift']);await page.waitForTimeout(600);await keys();
   assert.ok((await snapshot()).z<30);
   await page.keyboard.press('Escape');await page.locator('#restart').click();
-  assert.equal((await snapshot()).course,'atlantic-line-v1');assert.equal((await snapshot()).mix,1);
+  assert.equal((await snapshot()).course,'atlantic-line-v2');assert.equal((await snapshot()).mix,1);
   console.log('Real 90-second finish, isolated record/ghost, clipboard and manual fallback, new mix and exact restart passed.');
 
   await page.goto(link);
@@ -157,8 +157,8 @@ try {
   assert.equal(state.course,'night-flow-v1');assert.equal(state.mix,0);assert.equal(state.vehicle,'roco');
   assert.match(await page.locator('#record-chase').innerText(),/YOUR FRIEND/);
   await page.keyboard.press('Escape');await page.locator('#pause-garage').click();
-  assert.equal(await page.locator('.course-card').count(),3);
-  await page.locator('[data-course=\"skyline-shift-v1\"]').click();
+  assert.equal(await page.locator('.course-card').count(),4);
+  await page.locator('[data-course=\"skyline-shift-v2\"]').click();
   state=await snapshot();assert.equal(state.vehicle,'car');assert.equal(state.level,10);
   await keys(['w','Shift']);await page.waitForTimeout(600);await keys();
   assert.ok((await snapshot()).z<30);

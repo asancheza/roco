@@ -4,12 +4,14 @@ import { createWorld } from './world.js';
 import { STOPS, depotFor, stopForIndex, newGame, orderFor, targetFor, distanceToTarget, interact, resetPosition, step, resultFor, formatTime, canInteract,jobOffers,canChooseJob,chooseJob } from './game.js';
 import { LEVELS, EQUIPMENT, BOOST_PADS, RAMPS, actorsAt, hazardBoxes } from './levels.js';
 import { emptyProfile, readProfile, writeProfile, recordRun, recordsFor,runRecord,ghostFor,saveGhost,MEDALS } from './profile.js';
-import {highwayX as centerX,highwayYaw as roadYaw,highwayHeight as roadHeight,highwayStop as exitAt,highwayFork as forkAt,highwayRoute,HIGHWAY_ROUTES,isHighway} from './highway.js';
-import {newReplay,captureReplay,replayAt} from './replay.js';
+import {highwayX as centerX,highwayYaw as roadYaw,highwayHeight as roadHeight,highwayStop as exitAt,highwayFork as forkAt,highwayRoute,HIGHWAY_ROUTES,isHighway,highwayCamera,highwayGuidance} from './highway.js';
+import {newReplay,captureReplay,replayAt,replayTimeAtZ} from './replay.js';
 import {VEHICLES,vehicleFor,serviceFor} from './fleet.js';
-import {COSMETICS,masteryFor,masteryTitle,unlockedCosmetic,equipCosmetic,runAdvice} from './mastery.js';
+import {COSMETICS,AVATARS,LIVERIES,masteryFor,masteryTitle,unlockedCosmetic,equipCosmetic,equipStyle,runAdvice} from './mastery.js';
 import {createDrivingAudio} from './driving-audio.js';
-import {COURSES,courseFor,challengeKey,roadSection,courseCoach,readChallengeLink,challengeURL} from './courses.js';
+import {QUICK_COURSES,LONG_COURSE,courseFor,challengeKey,roadSection,courseCoach,readChallengeLink,challengeURL,courseDuration,advancedCourse,courseDistrict} from './courses.js';
+import {sectionResults} from './sections.js';
+import {canAutodrive,setAutodrive,autodriveInput} from './autodrive.js';
 
 const $ = (id) => document.getElementById(id);
 let profile = emptyProfile();
@@ -40,13 +42,13 @@ try {
 let activeCourse=incomingChallenge?.course??null,activeMix=incomingChallenge?.mix??0,friendTarget=incomingChallenge?.target??null;
 if(incomingChallenge) {
   const course=courseFor(incomingChallenge.course);
-  $('quick-play').innerHTML='Accept challenge · 90s <span>↗</span>';
+  $('quick-play').innerHTML=`Accept challenge · ${courseDuration(course.id)}s <span>↗</span>`;
   $('quick-note').textContent=`${course.name} · ${vehicleFor(course.vehicle).name} · goal mix ${activeMix+1}. Same course, ride and equipment.${friendTarget===null?'':` Beat ${friendTarget.toLocaleString('en-US')} points.`}`;
 }
 function freshRun() {
   const run=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle,activeCourse,activeMix);
-  const {paint,lights,wheels}=masteryFor(profile,run.vehicle);
-  return {...run,cosmetics:{paint,lights,wheels}};
+  const {paint,lights,wheels,avatar='classic',livery='plain'}=masteryFor(profile,run.vehicle);
+  return {...run,cosmetics:{paint,lights,wheels,avatar,livery}};
 }
 let state = freshRun();
 const highwayX=(z,level)=>centerX(z,level,state.course),highwayYaw=(z,level)=>roadYaw(z,level,state.course);
@@ -125,9 +127,9 @@ function persist() {
 }
 function renderGarage() {
   const mix=profile.quickRuns%3;
-  $('course-list').innerHTML=COURSES.map((course)=>{
+  $('course-list').innerHTML=[...QUICK_COURSES,courseFor(LONG_COURSE)].map((course)=>{
     const record=profile.challenges[challengeKey(course.id,mix)];
-    return `<button class="course-card" data-course="${course.id}"><strong>${course.name} ↗</strong><span>${vehicleFor(course.vehicle).name} · goal mix ${mix+1}</span><small>${course.description}</small><span>${record?`Best: ${record.score.toLocaleString('en-US')} points`:'90s · fixed equipment · your first record'}</span></button>`;
+    return `<button class="course-card" data-course="${course.id}"><strong>${course.name} ↗</strong><span>${courseDuration(course.id)}s · ${vehicleFor(course.vehicle).name} · goal mix ${mix+1}</span><small>${course.description}</small><span>${record?`Best: ${record.score.toLocaleString('en-US')} points`:'Fixed equipment · your first record'}</span></button>`;
   }).join('');
   const service=serviceFor({vehicle:profile.vehicle});
   $('level-list').innerHTML=LEVELS.map((level,i)=>{
@@ -139,8 +141,14 @@ function renderGarage() {
   }).join('');
   $('vehicle-list').innerHTML=VEHICLES.map((vehicle)=>`<button class="vehicle-card" data-vehicle="${vehicle.id}" aria-pressed="${vehicle.id===profile.vehicle}"><img src="../images/vehicle-${vehicle.id}.png" width="720" height="440" alt="" /><strong>${vehicle.name}</strong><span>${serviceFor({vehicle:vehicle.id}).name}</span></button>`).join('');
   const vehicle=vehicleFor(profile.vehicle);
+  $('autodrive-choice').classList.toggle('hidden',!canAutodrive({vehicle:profile.vehicle,level:selectedLevel,mode:selectedMode,course:null}));
   $('vehicle-summary').textContent=`${vehicle.description} Speed ${Math.round(vehicle.speed*100)}% · Agility ${Math.round(vehicle.handling*100)}% · Impact damage ${Math.round(vehicle.protection*100)}%. Baseline: Roco = 100%. Separate records for each vehicle and mode.`;
   const mastery=masteryFor(profile,profile.vehicle);
+  $('driver-style').classList.toggle('hidden',['roco','robotaxi'].includes(profile.vehicle));
+  for(const [slot,catalog] of [['avatar',AVATARS],['livery',LIVERIES]]) {
+    $(`${slot}-list`).innerHTML=catalog.map((item)=>`<button class="style-card" data-style="${item.id}" data-slot="${slot}" aria-pressed="${item.id===(mastery[slot]??catalog[0].id)}">${item.name}</button>`).join('');
+  }
+  $('style-summary').textContent=`${vehicle.name}: ${LIVERIES.find((item)=>item.id===(mastery.livery??'plain')).name}${['roco','robotaxi'].includes(vehicle.id)?'':` · ${AVATARS.find((item)=>item.id===(mastery.avatar??'classic')).name}`}. Cosmetic only. Preview below.`;
   $('mastery-title').textContent=`${masteryTitle(mastery)} · ${mastery.deliveries} jobs · ${mastery.runs} shifts`;
   const challenges={deliveries:'completed jobs',clean:'jobs at 90% care',flows:'Speed Flows',forks:'turbo forks'};
   $('cosmetic-list').innerHTML=COSMETICS.map((item)=>{
@@ -168,7 +176,7 @@ function renderGarage() {
   const phase=state.phase;
   state=freshRun();
   state.phase=phase;
-  if(world) world.configure(selectedLevel,selectedMode);
+  if(world) {world.configure(selectedLevel,selectedMode);world.preview(state,$('vehicle-preview'));}
 }
 function openGarage() {
   if(state.phase==='playing') return;
@@ -184,7 +192,7 @@ function openGarage() {
   $('pause').classList.add('hidden');
   $('intro').classList.add('hidden');
   $('intro-footer').classList.add('hidden');
-  document.body.classList.remove('playing','boosting','quick-run');
+  document.body.classList.remove('playing','boosting','quick-run','modern-run','braking','grip-recovered');
   cameraReady=false;
   renderGarage();
   $('close-garage').focus();
@@ -201,6 +209,7 @@ function start() {
   replay=isHighway(state)&&state.mode==='arcade'?newReplay(state):null;
   world.configure(state.level,state.mode);
   state.phase = 'playing';
+  if(canAutodrive(state)&&$('autodrive-enabled').checked)setAutodrive(state,true);
   keys.clear();
   jumpRequested = false;
   $('intro').classList.add('hidden');
@@ -209,7 +218,7 @@ function start() {
   $('pause-panel').classList.add('hidden');
   $('garage').classList.add('hidden');
   $('hud').classList.remove('hidden');
-  $('turn-goals').open=viewportWidth>600;
+  $('turn-goals').open=viewportWidth>600&&!advancedCourse(state.course);
   $('pause').classList.remove('hidden');
   $('pause').setAttribute('aria-label','Pause game');
   document.body.classList.remove('perfect-service');
@@ -217,13 +226,16 @@ function start() {
   document.body.classList.add('playing');
   document.body.classList.toggle('highway-run',isHighway(state));
   document.body.classList.toggle('quick-run',Boolean(state.course));
+  document.body.classList.toggle('modern-run',advancedCourse(state.course));
+  $('touch-brake').classList.toggle('hidden',!advancedCourse(state.course));
+  for(const button of document.querySelectorAll('[data-key="KeyS"]'))button.setAttribute('aria-label',advancedCourse(state.course)?'Brake, then reverse':'Reverse');
   $('share-url').classList.add('hidden');$('share-status').textContent='';
   cameraYaw = 0.58;
   cameraReady = false;
-  toast(state.course?'90 seconds. No extra time. Your first goal: get rolling!':`${LEVELS[state.level].name}: ${LEVELS[state.level].subtitle}`);
+  toast(state.course?`${courseDuration(state.course)} seconds. No extra time. Your first goal: get rolling!`:`${LEVELS[state.level].name}: ${LEVELS[state.level].subtitle}`);
   $('city-name').textContent=LEVELS[state.level].city;
   $('city-time').textContent=LEVELS[state.level].time;
-  $('level-number').textContent=state.course?`QUICK RUN · 90s · MIX ${state.mix+1}`:`DESTINATION ${String(state.level+1).padStart(2,'0')} / ${LEVELS.length}`;
+  $('level-number').textContent=state.course?`${courseDuration(state.course)===90?'QUICK RUN':'LONG TOUR'} · ${courseDuration(state.course)}s · MIX ${state.mix+1}`:`DESTINATION ${String(state.level+1).padStart(2,'0')} / ${LEVELS.length}`;
   $('level-name').textContent=state.course?courseFor(state.course).name:LEVELS[state.level].name;
   $('equipment-name').textContent=`${vehicleFor(state.vehicle).name} · ${EQUIPMENT.find((gear)=>gear.id===state.equipment).name}`;
   updateUI();
@@ -234,14 +246,14 @@ function startCourse(course,mix=profile.quickRuns%3,target=null) {
   start();
 }
 function quickPlay() {
-  startCourse(incomingChallenge?.course??COURSES[0].id,incomingChallenge?.mix??profile.quickRuns%3,incomingChallenge?.target??null);
+  startCourse(incomingChallenge?.course??QUICK_COURSES[0].id,incomingChallenge?.mix??profile.quickRuns%3,incomingChallenge?.target??null);
 }
 async function shareRun() {
   const url=challengeURL(location.href,state.course,state.mix,resultFor(state).score);
   $('share-url').value=url;$('share-url').classList.remove('hidden');
   try {
     await navigator.clipboard.writeText(url);
-    $('share-status').textContent='Link copied. Your friend gets the same course, ride, goals and 90-second limit.';
+    $('share-status').textContent=`Link copied. Your friend gets the same course, ride, goals and ${courseDuration(state.course)}-second limit.`;
   } catch(error) {
     console.warn('Roco could not copy the challenge link:',error);
     $('share-status').textContent='Copy the link below to challenge a friend. Automatic clipboard access is unavailable.';
@@ -260,6 +272,13 @@ function pause() {
   if (paused) $('resume').focus();
   else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   if(paused)drivingAudio?.silence();
+}
+function toggleAutodrive() {
+  if(state.phase!=='playing'||!canAutodrive(state))return;
+  setAutodrive(state,!state.autoDriving);
+  keys.clear();updateUI();
+  toast(state.autoDriving?'Autodrive ON. Choose jobs with 1 / 2. Steer to take over. No records or mastery.':'Manual control. This assisted ride remains outside records and mastery.');
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
 }
 function acceptJob(id) {
   if(!chooseJob(state,id))return;
@@ -290,13 +309,13 @@ function finishTurn() {
     const service=serviceFor(state);
     const previous=runRecord(profile,state);
     const oldMastery=masteryFor(profile,state.vehicle);
-    profile=recordRun(profile,state);
+    if(!state.assisted)profile=recordRun(profile,state);
     const mastery=masteryFor(profile,state.vehicle);
     const unlocks=COSMETICS.filter((item)=>unlockedCosmetic(mastery,item)&&!unlockedCosmetic(oldMastery,item));
-    if(arcade&&isHighway(state)&&replay?.samples.length>=2&&(!previous||result.score>=previous.score)) {
+    if(!state.assisted&&arcade&&isHighway(state)&&replay?.samples.length>=2&&(!previous||result.score>=previous.score)) {
       saveGhost(profile,state,replay.samples);
     }
-    persist();
+    if(!state.assisted)persist();
     $('final-time').textContent = formatTime(state.elapsed);
     $('final-condition').textContent = `${result.average}%`;
     $('final-score').textContent = result.score.toLocaleString('en-US');
@@ -310,7 +329,20 @@ function finishTurn() {
     $('unlock-message').textContent=arcade?`${state.delivered} ${state.delivered===1?service.unit:service.plural} · ${state.timeEarned} bonus seconds earned.${state.delivered<3?' Complete 3 jobs in one shift to unlock garage upgrades.':''}`:state.level<LEVELS.length-1
       ? `${LEVELS[state.level+1].name} is waiting. ${state.level===0?'Sport motor and XL battery are now available in the garage.':state.level===1?'Pro suspension is now available in the garage.':'Keep the streak going!'}`
       : 'From Gran Vía to the northern lights. The whole world knows Roco!';
-    if(state.course)$('unlock-message').textContent=`${courseFor(state.course).name} · goal mix ${state.mix+1} · 90s fixed. Gold: all 3 goals, 2 jobs and 90% care.`;
+    if(state.course)$('unlock-message').textContent=`${courseFor(state.course).name} · goal mix ${state.mix+1} · ${courseDuration(state.course)}s fixed. Gold: all 3 goals, ${state.course===LONG_COURSE?5:2} jobs and 90% care.`;
+    const rows=sectionResults(state),oldRows=previous?.sections??[],bests=previous?.sectionBests??[];
+    $('section-results').classList.toggle('hidden',!state.sections);
+    $('section-summary').textContent='Compared with the same sections in your personal-best run. Partial sections are not section records.';
+    $('section-rows').replaceChildren(...rows.map((row)=>{
+      const element=document.createElement('tr'),old=oldRows.find((item)=>item.index===row.index&&!item.partial);
+      const best=bests.find((item)=>item.index===row.index),delta=old&&!row.partial?row.score-old.score:null;
+      const values=[`${row.index+1} · ${row.kind}${row.partial?' (partial)':''}`,`${row.duration.toFixed(1)}s`,
+        `${row.score.toLocaleString('en-US')}${!row.partial&&(!best||row.score>best.score)?' · BEST':''}`,
+        delta===null?'—':`${delta>=0?'+':''}${delta.toLocaleString('en-US')}`,
+        `${row.jobs} jobs · ${row.skills} skills · ${row.missed} missed`];
+      for(const value of values){const cell=document.createElement('td');cell.textContent=value;element.append(cell);}
+      return element;
+    }));
     $('record-message').textContent=!previous||result.score>previous.score?`New record with ${vehicleFor(state.vehicle).name}!`:`Your record: ${previous.score.toLocaleString('en-US')} points${arcade?' · '+previous.delivered+' '+(previous.delivered===1?service.unit:service.plural):' · best time '+formatTime(recordsFor(profile,state.mode,state.vehicle)[state.level].time)}`;
     $('run-advice').textContent=`${previous&&result.score<=previous.score?`${(previous.score-result.score+1).toLocaleString('en-US')} points from a new best. `:''}${runAdvice(state)}`;
     if(state.course&&friendTarget!==null)$('run-advice').textContent=`${result.score>friendTarget?'Friend beaten!':`${(friendTarget-result.score+1).toLocaleString('en-US')} more points to beat your friend.`} ${runAdvice(state)}`;
@@ -319,6 +351,11 @@ function finishTurn() {
     $('again').className='primary-button';
     $('next-level').className='secondary-button';
     $('save-notice').textContent=storageError||'Your record and medal have been saved in this browser.';
+    if(state.assisted) {
+      $('record-message').textContent='Autodrive ride complete. Competitive records unchanged.';
+      $('mastery-result').textContent='Assisted ride: no mastery rewards.';
+      $('save-notice').textContent='Autodrive scores are for this ride only and are not saved.';
+    }
     $('next-level').classList.toggle('hidden',Boolean(state.course)||state.level===LEVELS.length-1);
     $('new-mix').classList.toggle('hidden',!state.course);
     $('share-run').classList.toggle('hidden',!state.course);
@@ -340,9 +377,12 @@ function updateUI() {
   $('run-service-label').textContent=service.plural.toUpperCase();
   $('final-deliveries').previousElementSibling.textContent=service.plural.toUpperCase();
   const arcade=state.mode==='arcade',express=isHighway(state);
+  $('autodrive-toggle').classList.toggle('hidden',!canAutodrive(state));
+  $('autodrive-toggle').setAttribute('aria-pressed',String(state.autoDriving));
+  $('autodrive-toggle').textContent=`Autodrive ${state.autoDriving?'ON':'OFF'} · T${state.assisted?' · NO RECORDS':''}`;
   ui.timer.textContent = formatTime(arcade?Math.ceil(state.timeLeft):state.elapsed);
   ui.timer.classList.toggle('urgent',arcade&&state.timeLeft<=15);
-  $('timer-label').textContent=state.course?'90s FIXED':arcade?'TIME LEFT':'YOUR TIME';
+  $('timer-label').textContent=state.course?`${courseDuration(state.course)}s FIXED`:arcade?'TIME LEFT':'YOUR TIME';
   $('delivery-total').classList.toggle('hidden',arcade);
   ui['task-label'].textContent = express?'NEXT EXIT':pickup ? service.pickup.toUpperCase() : `${service.unit.toUpperCase()} ${state.delivered + 1}${arcade?state.queuedParcel?' · DOUBLE':'':' OF 3'}`;
   ui['task-title'].textContent = pickup ? service.pickup : stop.name;
@@ -363,7 +403,7 @@ function updateUI() {
   const hasBest=friendTarget!==null||best!==undefined;
   const current=arcade?state.points:resultFor(state).score;
   const target=friendTarget??best??([500,1000,2500,5000,10000].find((goal)=>goal>current)??(Math.floor(current/5000)+1)*5000);
-  $('record-chase').textContent=hasBest&&current>target?`${friendTarget!==null?'FRIEND BEATEN':'PERSONAL BEST'} +${(current-target).toLocaleString('en-US')}`
+  $('record-chase').textContent=state.assisted?'ASSISTED PRACTICE · NO RECORDS':hasBest&&current>target?`${friendTarget!==null?'FRIEND BEATEN':'PERSONAL BEST'} +${(current-target).toLocaleString('en-US')}`
     :`${Math.max(0,target-current+(hasBest?1:0)).toLocaleString('en-US')} TO ${friendTarget!==null?'YOUR FRIEND':hasBest?'YOUR BEST':'NEXT MILESTONE'}${arcade?'':' · PROJECTED'}`;
   const offers=jobOffers(state),choosing=canChooseJob(state);
   $('job-board').classList.toggle('hidden',!offers.length||state.phase==='finished');
@@ -379,7 +419,7 @@ function updateUI() {
     }
     const offer=offers[state.job==='express'?1:0];
     $('contract-status').textContent=state.job==='express'?offer.care?`VIP CONTRACT · KEEP ${offer.care}% CARE`:`RUSH · ${Math.max(0,Math.ceil(offer.budget-state.parcelElapsed))}s · 800 × COMBO`:'LOCAL JOB · SWITCH TO EXPRESS BEFORE THE EXIT';
-    if(state.course&&state.job==='local')$('contract-status').textContent=courseCoach(state);
+    if(state.course&&state.job==='local'&&!advancedCourse(state.course))$('contract-status').textContent=courseCoach(state);
   }
   $('combo-pill').textContent=`×${state.combo}`;
   $('combo-fill').style.width=`${state.comboTimer*10}%`;
@@ -390,12 +430,34 @@ function updateUI() {
   $('turn-goals').classList.toggle('hidden',!arcade);
   $('flow-status').textContent=express?`SPEED FLOW · ${state.flows} · STREAK ${state.deliveryStreak}`:'SHIFT GOALS';
   $('flow-fill').style.width=`${express?state.flowTimer/2.5*100:0}%`;
-  const fork=express?highwayFork(state.z,state.level):null;
+  const fork=express?highwayFork(state.z,state.level,state.course):null;
   $('driving-line').textContent=express?fork.progress>0&&fork.progress<1?`${fork.grade} FORK · ${Math.min(100,Math.round(state.forkDistance/fork.required*100))}% LINE`:`${state.corners} clean corners · ${state.forks} turbo forks`:'Clean turns protect your cargo and combo';
   if(state.course) {
     const section=roadSection(state.z,state.course);
     $('flow-status').textContent=`${section.kind.toUpperCase()} · ${state.missions.filter((goal)=>goal.done).length}/3 GOALS`;
     if(section.kind==='sweeper')$('driving-line').textContent=state.grip<1?'LIFT TURBO · KEEP YOUR GRIP':`YELLOW APEX · ${state.apexes} nailed · ${state.momentum} fast exits`;
+  }
+  const modern=advancedCourse(state.course);
+  const guide=express?highwayGuidance(state):null;
+  $('driving-coach').classList.toggle('hidden',!modern);
+  if(modern) {
+    const district=courseDistrict(state.z,state.course);
+    $('coach-label').textContent=district??courseFor(state.course).name;
+    $('coach-text').textContent=state.elapsed<5?courseCoach(state):guide.kind==='road'?courseCoach(state):guide.label;
+    $('driving-coach').dataset.kind=guide.kind;
+    const pending=state.missions.find((mission)=>!mission.done);
+    $('active-goal').textContent=pending?`${pending.title} · ${pending.value}/${pending.target}`:'ALL GOALS COMPLETE';
+    document.body.classList.toggle('braking',state.braking&&state.phase==='playing');
+    document.body.classList.toggle('grip-recovered',state.gripRecovery>0&&state.phase==='playing');
+  }
+  $('split-status').classList.toggle('hidden',!modern);
+  if(modern) {
+    const record=runRecord(profile,state),tracker=state.sections;
+    const sectorBest=record?.sectionBests?.find((row)=>row.index===tracker.index);
+    const net=state.points-tracker.start.points;
+    const ghostTime=replayTimeAtZ(ghostFor(profile,state.level,state.vehicle,state.course,state.mix),state.z);
+    const delta=ghostTime===null?null:ghostTime-state.elapsed;
+    $('split-status').textContent=`SECTION ${tracker.index+1}: ${net.toLocaleString('en-US')} pts${sectorBest?` / BEST ${sectorBest.score.toLocaleString('en-US')}`:''} · ${delta===null?'NO GHOST SPLIT':`${Math.abs(delta).toFixed(1)}s ${delta>=0?'AHEAD':'BEHIND'}`}`;
   }
   document.body.style.setProperty('--flow-level',String(Math.min(1,Math.hypot(state.vx,state.vz)/35)));
   for(const [i,mission] of state.missions.entries()) {
@@ -412,7 +474,7 @@ function updateUI() {
   ui['target-tag-distance'].textContent = `${distance} m`;
   $('touch-interact').style.background = near ? '#d5fa76' : '';
   $('touch-interact').style.color=near?'#18221b':'';
-  drawMap();
+  if(!modern)drawMap();
 }
 function drawMap() {
   if(isHighway(state)) {
@@ -519,9 +581,11 @@ function moveCamera(dt, time) {
   const intro = state.phase === 'intro' || state.phase === 'menu';
   const narrow = viewportWidth < 600;
   if(isHighway(state)) {
-    cameraYaw=highwayYaw(state.z,state.level);
-    cameraGoal.set(state.x+Math.sin(cameraYaw)*23,8.5+highwayHeight(state.z+23,state.level)+state.y*.1,state.z+Math.cos(cameraYaw)*23);
-    lookGoal.set(state.x-Math.sin(cameraYaw)*30,2+highwayHeight(state.z-30,state.level),state.z-Math.cos(cameraYaw)*30);
+    const plan=advancedCourse(state.course)?highwayCamera(state,narrow,reducedMotion):null;
+    cameraYaw=plan?.yaw??highwayYaw(state.z,state.level);
+    const back=plan?.back??23;
+    cameraGoal.set(state.x+Math.sin(cameraYaw)*back,(plan?.height??8.5)+highwayHeight(state.z+back,state.level,plan?state.course:null)+state.y*.1,state.z+Math.cos(cameraYaw)*back);
+    lookGoal.set(plan?.lookX??state.x-Math.sin(cameraYaw)*30,2+highwayHeight(plan?.lookZ??state.z-30,state.level,plan?state.course:null),plan?.lookZ??state.z-Math.cos(cameraYaw)*30);
   } else if (intro) {
     const yaw = 0.63 + (reducedMotion ? 0 : Math.sin(time * 0.07) * 0.035);
     const distance = Math.max(narrow?61:66,LEVELS[state.level].limit*1.35);
@@ -541,7 +605,8 @@ function moveCamera(dt, time) {
     lookAt.lerp(lookGoal, reducedMotion ? 1 : 1 - Math.exp(-9 * dt));
   }
   world.camera.lookAt(lookAt);
-  const fov=(isHighway(state)?60:42)+(!reducedMotion&&state.phase==='playing'?(state.boosting?5:0)+Math.min(2,state.combo*.4):0);
+  const fov=advancedCourse(state.course)?highwayCamera(state,narrow,reducedMotion).fov
+    :(isHighway(state)?60:42)+(!reducedMotion&&state.phase==='playing'?(state.boosting?5:0)+Math.min(2,state.combo*.4):0);
   world.camera.fov+=(fov-world.camera.fov)*(1-Math.exp(-4*dt));
   world.camera.updateProjectionMatrix();
   world.updateOcclusion(intro ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(state.x, 1.3 + state.y, state.z), world.camera.position, dt);
@@ -551,17 +616,19 @@ function frame(timestamp) {
   lastFrame = timestamp;
   const time = timestamp / 1000;
   if (state.phase === 'playing') {
-    if(isHighway(state)) cameraYaw=highwayYaw(state.z,state.level);
+    if(isHighway(state)) cameraYaw=highwayYaw(state.z,state.level,advancedCourse(state.course)?state.course:null);
     else {
       if (keys.has('KeyQ')) cameraYaw += dt * 1.7;
       if (keys.has('KeyE')) cameraYaw -= dt * 1.7;
     }
     const horizontal = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
-    const vertical = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp'));
-    const input = {
+    const reverse=keys.has('KeyS')||keys.has('ArrowDown');
+    const brake=advancedCourse(state.course)&&(keys.has('KeyB')||reverse&&Math.hypot(state.vx,state.vz)>1);
+    const vertical = Number(reverse&&!brake) - Number(keys.has('KeyW') || keys.has('ArrowUp'));
+    const input = state.autoDriving?autodriveInput(state):{
       x: horizontal * Math.cos(cameraYaw) + vertical * Math.sin(cameraYaw),
       z: -horizontal * Math.sin(cameraYaw) + vertical * Math.cos(cameraYaw),
-      hop: keys.has('Space') || jumpRequested, boost: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+      hop: keys.has('Space') || jumpRequested, boost: keys.has('ShiftLeft') || keys.has('ShiftRight'),brake,
     };
     const event={hit:false,hopped:false,pad:false,ramp:false,actor:false,expired:false,missedExit:false,bonuses:[]};
     const ticks=Math.max(1,Math.ceil(dt/0.05));
@@ -588,7 +655,7 @@ function frame(timestamp) {
   moveCamera(dt, time);
   const animationTime=['intro','menu'].includes(state.phase)?time:state.elapsed;
   const screen = world.animate(animationTime, state.phase === 'paused' ? 0 : dt, state, targetFor(state));
-  const ghostActive=isHighway(state)&&state.mode==='arcade'&&['playing','paused'].includes(state.phase);
+  const ghostActive=!state.assisted&&isHighway(state)&&state.mode==='arcade'&&['playing','paused'].includes(state.phase);
   const trace=ghostFor(profile,state.level,state.vehicle,state.course,state.mix);
   const ghost=ghostActive?replayAt(trace,state.elapsed):null;
   world.showGhost(ghost,state.vehicle);
@@ -614,13 +681,15 @@ function frame(timestamp) {
 
 $('start').addEventListener('click', openGarage);
 $('quick-play').addEventListener('click',quickPlay);
+$('long-play').addEventListener('click',()=>startCourse(LONG_COURSE));
+$('autodrive-toggle').addEventListener('click',toggleAutodrive);
 $('course-list').addEventListener('click',(event)=>{
   const button=event.target.closest('[data-course]');
   if(button)startCourse(button.dataset.course);
 });
 $('new-mix').addEventListener('click',()=>{
-  const next=(COURSES.findIndex((course)=>course.id===state.course)+1)%COURSES.length;
-  startCourse(COURSES[next].id,(state.mix+1)%3);
+  const next=(QUICK_COURSES.findIndex((course)=>course.id===state.course||course.level===state.level)+1)%QUICK_COURSES.length;
+  startCourse(QUICK_COURSES[next].id,(state.mix+1)%3);
 });
 $('share-run').addEventListener('click',shareRun);
 $('start-run').addEventListener('click', start);
@@ -658,9 +727,17 @@ $('vehicle-list').addEventListener('click',(event)=>{
   const button=event.target.closest('[data-vehicle]');
   if(!button)return;
   profile.vehicle=button.dataset.vehicle;
+  if(profile.vehicle==='robotaxi')$('autodrive-enabled').checked=true;
   persist();
   renderGarage();
   $('vehicle-list').querySelector(`[data-vehicle="${profile.vehicle}"]`).focus({preventScroll:true});
+});
+for(const id of ['avatar-list','livery-list'])$(id).addEventListener('click',(event)=>{
+  const button=event.target.closest('[data-style]');
+  if(!button)return;
+  profile=equipStyle(profile,profile.vehicle,button.dataset.slot,button.dataset.style);
+  persist();renderGarage();
+  $(id).querySelector(`[data-style="${button.dataset.style}"]`).focus({preventScroll:true});
 });
 $('again').addEventListener('click', start);
 $('restart').addEventListener('click', start);
@@ -693,7 +770,7 @@ $('sound').addEventListener('click', async () => {
     toast('Sound could not be enabled in this browser.');
   }
 });
-const handled = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','KeyF','KeyG','KeyR','KeyQ','KeyE','Escape','Digit1','Digit2']);
+const handled = new Set(['KeyW','KeyA','KeyS','KeyD','KeyB','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','KeyF','KeyG','KeyR','KeyQ','KeyE','Escape','Digit1','Digit2']);
 window.addEventListener('keydown', (event) => {
   if (!handled.has(event.code) || event.target.closest('input, textarea, select')) return;
   if (event.code === 'Space' && event.target.closest('button, a')) return;
@@ -706,6 +783,10 @@ window.addEventListener('keydown', (event) => {
   event.preventDefault();
   if (event.code === 'Escape' && !event.repeat) { pause(); return; }
   if (state.phase !== 'playing') return;
+  if(event.code==='KeyT'&&!event.repeat){toggleAutodrive();return;}
+  if(state.autoDriving&&['KeyW','KeyA','KeyS','KeyD','KeyB','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code)) {
+    setAutodrive(state,false);toast('You have control. This assisted ride has no records or mastery.');
+  }
   keys.add(event.code);
   if (event.code === 'Space' && !event.repeat) jumpRequested = true;
   if (event.repeat) return;
@@ -721,6 +802,7 @@ for (const button of document.querySelectorAll('[data-key]')) {
   button.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     if (state.phase !== 'playing') return;
+    if(state.autoDriving&&button.dataset.key!=='ShiftLeft')setAutodrive(state,false);
     button.setPointerCapture(event.pointerId);
     keys.add(button.dataset.key);
     if (button.dataset.key === 'Space') jumpRequested = true;

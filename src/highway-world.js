@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {highwayX as centerX,highwayYaw as roadYaw,highwayHeight as roadHeight,highwayStop as exitAt,highwayFork as forkAt,highwayRoute,isHighway,HIGHWAY_WIDTH} from './highway.js';
-import {roadSection,SECTION_LENGTH} from './courses.js';
+import {highwayX as centerX,highwayYaw as roadYaw,highwayHeight as roadHeight,highwayStop as exitAt,highwayFork as forkAt,highwayRoute,isHighway,HIGHWAY_WIDTH,highwayGuidance} from './highway.js';
+import {roadSection,SECTION_LENGTH,advancedCourse,courseDistrict} from './courses.js';
 
 function createRouteWorld(scene,material,label,level,course=null) {
   const highwayX=(z)=>centerX(z,level,course),highwayYaw=(z)=>roadYaw(z,level,course);
@@ -82,6 +82,15 @@ function createRouteWorld(scene,material,label,level,course=null) {
   }
   const apexMaterial=course?label('LIFT TURBO · APEX','#ffe1a0','#51462c',1024,256):null;
   if(apexMaterial)ownedMaterials.add(apexMaterial);
+  let arrows;
+  if(advancedCourse(course)) {
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1.3,0,1.7,1.3,0,1.7,0,0,-1.7],3));
+    geometry.computeVertexNormals();
+    const mat=new THREE.MeshBasicMaterial({color:0xb7ee79,side:THREE.DoubleSide,transparent:true,opacity:.8,depthWrite:false});
+    ownedMaterials.add(mat);
+    arrows=new THREE.InstancedMesh(geometry,mat,10);arrows.frustumCulled=false;group.add(arrows);
+  }
   const chunks=Array.from({length:12},()=>{
     const parent=new THREE.Group();
     group.add(parent);
@@ -203,7 +212,7 @@ function createRouteWorld(scene,material,label,level,course=null) {
     }
     const features={};
     if(course) {
-      for(const kind of ['tunnel','bridge','coast','sweeper','split']) {
+      for(const kind of ['tunnel','bridge','coast','sweeper','split','harbor','downtown']) {
         const feature=new THREE.Group();
         parent.add(feature);features[kind]=feature;
       }
@@ -220,6 +229,19 @@ function createRouteWorld(scene,material,label,level,course=null) {
       for(const x of [-42,42]) {
         box(features.split,1,7,1,0x668d85,x,3.5,50);
         glow(features.split,5,1,.4,0x9ee9be,x,7,50);
+      }
+      if(courseDistrict(30,course)) {
+        for(const x of [-70,70]) {
+          for(const z of [15,40,65]) {
+            box(features.harbor,14,5,10,z===40?0xc68b69:0x668f9e,x,2.5,z);
+            box(features.downtown,16,24,12,0xb4b6bc,x,12,z);
+            for(let y=4;y<22;y+=5)glow(features.downtown,16.2,.7,12.2,0xd3d9bd,x,y,z);
+          }
+          box(features.harbor,2,32,2,0xe3c482,x,16,75);
+          box(features.harbor,25,2,2,0xe3c482,x+8,32,75);
+          box(features.harbor,.3,22,.3,0xe3c482,x+18,20,75);
+        }
+        bake(features.harbor);bake(features.downtown);
       }
       features.coast.strip=ribbon(features.coast,150,122,0x4c9eac,.025,100,false);
       features.sweeper.line=ribbon(features.sweeper,.45,0,0xffd485,.19);
@@ -294,7 +316,7 @@ function createRouteWorld(scene,material,label,level,course=null) {
         const fork=highwayFork(base+length/2);
         ownedMaterials.delete(sign.material);
         sign.material.map?.dispose();sign.material.dispose();
-        sign.material=label(`${fork.grade} FORK · +${fork.reward}`,'#d4faff','#294859',1024,256);
+        sign.material=label(`${advancedCourse(course)?'SHORT CUT':fork.grade+' FORK'} · +${fork.reward}`,'#d4faff','#294859',1024,256);
         ownedMaterials.add(sign.material);
       }
       sign.position.set(highwayX(base+length,level)+side*22,highwayHeight(base+length,level)+5,length+20);
@@ -335,6 +357,14 @@ function createRouteWorld(scene,material,label,level,course=null) {
       if(course) {
         const section=roadSection(base+50,course);
         for(const [kind,feature] of Object.entries(chunk.features))feature.visible=kind===section.kind;
+        const district=courseDistrict(base+50,course);
+        if(district) {
+          chunk.scenery.visible=district==='Downtown';
+          chunk.landmark.visible=district==='Downtown'&&(index+1)%4===0;
+          chunk.features.harbor.visible=district==='Harbor';chunk.features.downtown.visible=district==='Downtown';
+          chunk.features.coast.visible=district==='Coast';
+          for(const kind of ['harbor','downtown'])chunk.features[kind].position.set(highwayX(base+50),highwayHeight(base+50),0);
+        }
         for(const kind of ['tunnel','bridge','split'])chunk.features[kind].position.set(highwayX(base+50),highwayHeight(base+50),0);
         chunk.features.coast.strip.update(base);
         chunk.features.sweeper.line.update(base);
@@ -346,6 +376,20 @@ function createRouteWorld(scene,material,label,level,course=null) {
     exits.forEach((exit,i)=>exit.update(state.highwayExit+i-1));
     const fork=highwayFork(state.z,level);
     forks.forEach((item,i)=>item.update(fork.index+i,state.mode==='arcade'));
+    if(arrows) {
+      const guide=highwayGuidance(state),transform=new THREE.Object3D();
+      arrows.visible=['exit','apex'].includes(guide.kind);
+      arrows.material.color.setHex(guide.kind==='exit'?0xb7ee79:0xffd485);
+      for(let i=0;i<10;i++) {
+        const z=state.z-8-i*7,center=highwayX(z);
+        const p=guide.kind==='exit'?Math.max(0,Math.min(1,(120-(z-guide.z))/120)):0;
+        const x=guide.kind==='exit'?center+(guide.x-highwayX(guide.z))*p:center;
+        transform.position.set(x,highwayHeight(z)+.3,z);transform.rotation.y=highwayYaw(z);
+        transform.scale.setScalar(z<guide.z-5?0:1);transform.updateMatrix();
+        arrows.setMatrixAt(i,transform.matrix);
+      }
+      arrows.instanceMatrix.needsUpdate=true;
+    }
   }};
 }
 

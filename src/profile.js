@@ -2,7 +2,8 @@ import { LEVELS, EQUIPMENT } from './levels.js';
 import { resultFor } from './game.js';
 import {VEHICLES} from './fleet.js';
 import {validMasteryBank,recordMastery} from './mastery.js';
-import {COURSES,challengeKey} from './courses.js';
+import {COURSES,challengeKey,courseDuration} from './courses.js';
+import {sectionResults} from './sections.js';
 
 export const PROFILE_KEY = 'roco-progress-v1';
 export const MEDALS = { none: 'No medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
@@ -42,10 +43,21 @@ function validBank(bank) {
     &&bank[key].every((item)=>key==='ghosts'?validGhost(item):validRecord(item,key==='arcadeRecords')));
 }
 const challengeKeys=new Set(COURSES.flatMap((course)=>[0,1,2].map((mix)=>challengeKey(course.id,mix))));
+function validSections(rows,limit) {
+  return Array.isArray(rows)&&rows.length<=64&&rows.every((row,i)=>row&&Number.isInteger(row.index)&&row.index>=0
+    &&(i===0||row.index>rows[i-1].index)&&Number.isFinite(row.time)&&row.time>=0&&row.time<=limit
+    &&Number.isFinite(row.duration)&&row.duration>0&&row.duration<=row.time
+    &&Number.isFinite(row.score)&&Math.abs(row.score)<=99999999
+    &&['launch','sweeper','tunnel','bridge','coast','split'].includes(row.kind)
+    &&['jobs','skills','missed'].every((key)=>Number.isInteger(row[key])&&row[key]>=0)
+    &&typeof row.partial==='boolean');
+}
 function validChallenges(bank) {
   return bank&&typeof bank==='object'&&!Array.isArray(bank)
     &&Object.entries(bank).every(([key,record])=>challengeKeys.has(key)&&record&&validRecord(record,true)
-      &&record.time===90&&Number.isSafeInteger(record.runs)&&record.runs>0
+      &&record.time===courseDuration(key.slice(0,key.lastIndexOf(':')))&&Number.isSafeInteger(record.runs)&&record.runs>0
+      &&(record.sections===undefined||validSections(record.sections,record.time))
+      &&(record.sectionBests===undefined||validSections(record.sectionBests,record.time))
       &&validGhost(record.ghost)&&(record.ghost===null||record.ghost.length<=300));
 }
 export function readProfile(storage) {
@@ -80,17 +92,23 @@ export function writeProfile(storage, profile) {
   storage.setItem(PROFILE_KEY, JSON.stringify(profile));
 }
 export function recordRun(profile, state) {
+  if(state.assisted)throw new Error('Assisted runs cannot set competitive records or mastery.');
   const arcade=state.mode==='arcade';
   if (state.phase !== 'finished' || (arcade?state.timeLeft!==0:state.delivered !== 3)) throw new Error('The shift has not finished.');
   const result = resultFor(state);
   if(state.course) {
-    if(Math.abs(state.elapsed-90)>1e-6)throw new Error('The 90-second run has not finished.');
+    const duration=courseDuration(state.course);
+    if(Math.abs(state.elapsed-duration)>1e-6)throw new Error('The fixed-time run has not finished.');
     const key=challengeKey(state.course,state.mix),previous=profile.challenges?.[key];
+    const sections=sectionResults(state),best=new Map((previous?.sectionBests??[]).map((row)=>[row.index,row]));
+    for(const row of sections.filter((row)=>!row.partial))if(!best.has(row.index)||row.score>best.get(row.index).score)best.set(row.index,row);
     return {...profile,quickRuns:(profile.quickRuns??0)+1,mastery:recordMastery(profile,state),
       challenges:{...profile.challenges,[key]:{
-        score:Math.max(previous?.score??0,result.score),time:90,average:Math.max(previous?.average??0,result.average),
+        score:Math.max(previous?.score??0,result.score),time:duration,average:Math.max(previous?.average??0,result.average),
         medal:previous&&ranks.indexOf(previous.medal)>ranks.indexOf(result.medal)?previous.medal:result.medal,
         delivered:Math.max(previous?.delivered??0,state.delivered),runs:(previous?.runs??0)+1,ghost:previous?.ghost??null,
+        ...(state.sections?{sections:!previous||result.score>=previous.score?sections:previous.sections??[],
+          sectionBests:[...best.values()].sort((a,b)=>a.index-b.index)}:{}),
       }}};
   }
   const key=arcade?'arcadeRecords':'records';

@@ -4,7 +4,7 @@ import {chromium} from '@playwright/test';
 import {HIGHWAY_ROUTES,highwayX,highwayHeight,highwayStop} from '../src/highway.js';
 
 const base=(process.env.ROCO_URL||'http://127.0.0.1:5173').replace(/\/$/,'');
-const browser=await chromium.launch();
+const browser=await chromium.launch({args:process.platform==='darwin'?['--use-angle=metal']:[]});
 const page=await browser.newPage({viewport:{width:1440,height:960}});
 const errors=[];
 page.on('pageerror',(error)=>errors.push(error.message));

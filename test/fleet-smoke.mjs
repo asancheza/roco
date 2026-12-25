@@ -6,7 +6,7 @@ import {targetFor} from '../src/game.js';
 import {highwayX,highwayHeight,highwayStop} from '../src/highway.js';
 
 const base=(process.env.ROCO_URL||'http://127.0.0.1:5173').replace(/\/$/,'');
-const browser=await chromium.launch();
+const browser=await chromium.launch({args:process.platform==='darwin'?['--use-angle=metal']:[]});
 const page=await browser.newPage({viewport:{width:1440,height:960}});
 const errors=[],held=new Set();
 page.on('pageerror',(error)=>errors.push(error.message));
@@ -31,7 +31,7 @@ async function start(id,city='miami',mode='arcade') {
   assert.equal((await snapshot()).vehicle,id,'Fleet landing link must select its vehicle');
   await page.locator('#start').click();
   assert.equal(await page.locator('#garage-title').innerText(),'Where to today?');
-  assert.equal(await page.locator('.vehicle-card').count(),7);
+  assert.equal(await page.locator('.vehicle-card').count(),VEHICLES.length);
   await page.waitForFunction(()=>[...document.querySelectorAll('.vehicle-card img')].every((image)=>image.complete&&image.naturalWidth>0));
   await page.locator(`[data-vehicle="${id}"]`).click();
   await page.locator(`[data-mode="${mode}"]`).click();
@@ -55,7 +55,7 @@ async function exit(number,level=5) {
   assert.fail('Automatic service not completed');
 }
 try {
-  for(const vehicle of VEHICLES) {
+  for(const vehicle of VEHICLES.filter((vehicle)=>vehicle.id!=='robotaxi')) {
     await start(vehicle.id);
     await keys(['w','Shift']);
     await page.waitForFunction(()=>window.__roco.snapshot().flows>0);
@@ -144,7 +144,7 @@ try {
     assert.match(await page.locator('h1').innerText(),/Small robot/);
     for(const image of await page.locator('img').all())await image.scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>[...document.images].every((image)=>image.complete&&image.naturalWidth>0));
-    assert.equal(await page.locator('.fleet-card').count(),7);
+    assert.equal(await page.locator('.fleet-card').count(),VEHICLES.length);
     assert.equal(await page.locator('.city-card').count(),12);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.locator('#fleet').scrollIntoViewIfNeeded();await capture(`fleet-home-${width}`);

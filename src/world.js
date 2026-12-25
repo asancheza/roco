@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {DRIVING_FEEL} from './fleet.js';
+import {advancedCourse} from './courses.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DEPOT, STOPS, depotFor, orderFor, stopForIndex } from './game.js';
@@ -7,7 +9,7 @@ import {createHighway} from './highway-world.js';
 import {isHighway,highwayHeight} from './highway.js';
 import {vehicleFor,serviceFor} from './fleet.js';
 import {createVehicleModel} from './fleet-world.js';
-import {COSMETICS} from './mastery.js';
+import {COSMETICS,AVATARS} from './mastery.js';
 
 const palette = {
   cream: 0xf6eedb, peach: 0xe7ab87, salmon: 0xd88e78, blue: 0x8dbdc7,
@@ -361,16 +363,17 @@ export function createWorld(canvas) {
   }
   function customize(model,state) {
     if(!model.trim) {
-      const paint=[],hubs=[];
+      const paint=[],hubs=[],driver=[];
       model.body.traverse((object)=>{
         if(!object.isMesh)return;
         const color=object.material.color?.getHex();
         if(color===vehicleFor(state.vehicle).color)paint.push(object);
+        if(object.userData.driverRole)driver.push(object);
       });
       for(const {wheel} of model.wheels)wheel.traverse((object)=>{
         if(object.isMesh&&[0xb7c5c8,0xc6cebd].includes(object.material.color?.getHex()))hubs.push(object);
       });
-      for(const object of [...paint,...hubs]) {
+      for(const object of [...paint,...hubs,...driver]) {
         object.material=object.material.clone();
         object.userData.factoryColor=object.material.color.getHex();
       }
@@ -378,10 +381,19 @@ export function createWorld(canvas) {
       glow.rotation.x=-Math.PI/2;glow.position.y=.02;
       glow.scale.set(1,state.vehicle==='truck'?1.7:1.2,1);
       model.group.add(glow);
-      model.trim={paint,hubs,glow,key:''};
+      const stripes=new THREE.Group(),checker=new THREE.Group();
+      model.body.add(stripes,checker);
+      const bike=['bike','moto'].includes(state.vehicle),truck=state.vehicle==='truck',roco=state.vehicle==='roco';
+      const roof=roco?1.76:bike?1:truck?1.97:state.vehicle==='offroad'?2.18:1.93;
+      for(const x of [-.28,.28])box(bike?.045:.13,.018,bike?.4:roco?.4:truck?.85:1.3,0xf1efd8,bike?x*.3:x,roof,truck?1.34:roco?.6:0,0,stripes);
+      for(const side of [-1,1])for(let i=0;i<8;i++) {
+        box(.018,bike?.06:.12,.15,i%2?0xe9ebd7:0x293746,
+          side*(bike?.25:roco?.78:.89),roco?1.05:bike?.85:1,truck?1.3+(.075*(i-4)):.15*(i-4),0,checker);
+      }
+      model.trim={paint,hubs,driver,glow,stripes,checker,key:''};
     }
     const look=state.cosmetics??{paint:'stock',lights:false,wheels:false};
-    const key=`${look.paint}:${look.lights}:${look.wheels}:${state.equipment}`;
+    const key=`${look.paint}:${look.lights}:${look.wheels}:${look.avatar}:${look.livery}:${state.equipment}`;
     if(model.trim.key===key)return;
     model.trim.key=key;
     const color=COSMETICS.find((item)=>item.id===look.paint)?.color;
@@ -390,6 +402,28 @@ export function createWorld(canvas) {
       :object.userData.factoryColor));
     for(const object of model.trim.hubs)object.material.color.setHex(look.wheels?0xf6cb72:object.userData.factoryColor);
     model.trim.glow.visible=look.lights;
+    model.trim.stripes.visible=look.livery==='stripes';
+    model.trim.checker.visible=look.livery==='checker';
+    const avatar=AVATARS.find((item)=>item.id===look.avatar)??AVATARS[0];
+    for(const object of model.trim.driver)object.material.color.setHex(avatar.id==='classic'?object.userData.factoryColor:avatar[object.userData.driverRole]);
+  }
+  let previewRenderer,previewScene,previewCamera,previewModel;
+  function preview(state,canvas) {
+    if(!previewRenderer) {
+      previewRenderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+      previewRenderer.setSize(720,440,false);
+      previewRenderer.outputColorSpace=THREE.SRGBColorSpace;
+      previewRenderer.toneMapping=THREE.ACESFilmicToneMapping;
+      previewScene=new THREE.Scene();previewScene.background=new THREE.Color(0x19212c);
+      previewScene.add(new THREE.HemisphereLight(0xddeeff,0x65766e,3));
+      const light=new THREE.DirectionalLight(0xffe7c1,3);light.position.set(4,7,5);previewScene.add(light);
+      previewCamera=new THREE.PerspectiveCamera(34,720/440,.1,40);
+      previewCamera.position.set(5,3.4,6);previewCamera.lookAt(0,1,0);
+    }
+    const model=modelFor(state.vehicle);customize(model,state);
+    previewModel?.removeFromParent();previewModel=model.group.clone();
+    previewModel.position.set(0,0,0);previewModel.rotation.set(0,0,0);previewModel.visible=true;
+    previewScene.add(previewModel);previewRenderer.render(previewScene,previewCamera);
   }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), new THREE.MeshBasicMaterial({ color: 0x42594e, transparent: true, opacity: 0.14, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
@@ -860,10 +894,12 @@ export function createWorld(canvas) {
     model.group.position.set(state.x, state.y + 0.15, state.z);
     model.group.rotation.y = state.heading;
     const speed = Math.hypot(state.vx, state.vz);
-    const lean=['bike','moto'].includes(state.vehicle) ? .28 : state.vehicle==='roco' ? .2 : .13;
+    const feel=advancedCourse(state.course)?DRIVING_FEEL[state.vehicle]:null;
+    const lean=feel?.lean??(['bike','moto'].includes(state.vehicle) ? .28 : state.vehicle==='roco' ? .2 : .13);
     model.body.rotation.z = -state.turn * Math.min(speed/35,lean) + Math.sin(time * 15) * Math.min(speed / 300, 0.028);
     const floor=isHighway(state)?highwayHeight(state.z,state.level,state.course):0;
-    model.body.rotation.x = Math.max(-0.09,Math.min(0.09,-state.acceleration*0.006)) + (state.y-floor>0.1?-0.06:0);
+    model.body.rotation.x = Math.max(-(feel?.pitch??.09),Math.min(feel?.pitch??.09,-state.acceleration*0.006))
+      +(feel&&state.braking?.025:0)+(state.y-floor>0.1?-0.06:0);
     model.body.position.y = -state.suspension + Math.sin(time * 16) * Math.min(speed / 140, 0.05);
     model.wheels.forEach(({wheel,radius}) => { wheel.rotation.x += speed * dt / radius; });
     model.animate?.(state,time);
@@ -1000,5 +1036,5 @@ export function createWorld(canvas) {
     ghost.position.set(pose.x,pose.y+.15,pose.z);
     ghost.rotation.y=pose.heading;
   }
-  return { scene, renderer, camera, obstacles, robot, animate, celebrate, updateOcclusion, configure,showGhost };
+  return { scene, renderer, camera, obstacles, robot, animate, celebrate, updateOcclusion, configure,showGhost,preview };
 }

@@ -1,7 +1,8 @@
 import { LEVELS, EQUIPMENT, PARCELS, BOOST_PADS, actorsAt, hazardBoxes, rampAt } from './levels.js';
 import { highwayX,highwayHeight,highwayStop,highwayFork,highwayYaw,isHighway,HIGHWAY_EXIT_SPACING } from './highway.js';
-import {vehicleFor,serviceFor} from './fleet.js';
-import {courseFor,challengeKey,courseGoals,roadSection,SECTION_LENGTH} from './courses.js';
+import {vehicleFor,serviceFor,DRIVING_FEEL} from './fleet.js';
+import {courseFor,challengeKey,courseGoals,roadSection,SECTION_LENGTH,courseDuration,advancedCourse} from './courses.js';
+import {newSections,trackSections} from './sections.js';
 
 export const DEPOT = { x: -12, z: 8, name: 'Miga · coffee & bread' };
 export const STOPS = [
@@ -28,7 +29,8 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehic
   const state={
     level, equipment, mode, vehicle,course,mix:course?mix:0,capacity: gear.capacity,
     apexes:0,momentum:0,apexClosed:-1,apexPending:-1,grip:1,cleanChain:0,bestCleanChain:0,
-    timeLeft:90,timeEarned:0,deliveryDistance:0,queuedParcel:null,highwayExit:0,
+    timeLeft:courseDuration(course),timeEarned:0,deliveryDistance:0,queuedParcel:null,highwayExit:0,
+    braking:false,routeLane:'road',gripRecovery:0,autoDriving:false,assisted:false,
     distance:0,flowTimer:0,flows:0,cleanDeliveries:0,deliveryStreak:0,
     offerExit:0,offerBudget:40,job:'local',jobOrigin:null,contracts:0,perfectJobs:0,missedExits:0,
     forks:0,forkIndex:-1,forkDistance:0,forkClosed:-1,corners:0,cornerTimer:0,peakCombo:1,
@@ -59,7 +61,8 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehic
     isHighway(state)?{id:'distance',title:'Travel 1.5 km',target:1500,value:0,done:false,reward:600}
       :{id:'care',title:`Complete 2 ${service.plural} at 90%`,target:2,value:0,done:false,reward:600},
   ];
-  if(course)state.missions=courseGoals(mix);
+  if(course)state.missions=courseGoals(mix,course);
+  if(advancedCourse(course))state.sections=newSections(state);
   return state;
 }
 
@@ -239,7 +242,7 @@ function advance(state, input, dt, obstacles) {
     dt=Math.min(dt,state.timeLeft);
     state.timeLeft=Math.max(0,state.timeLeft-dt);
     if(state.timeLeft<1e-8) {
-      state.elapsed=state.course?90:state.elapsed+dt;
+      state.elapsed=state.course?courseDuration(state.course):state.elapsed+dt;
       state.timeLeft=0;
       state.phase='finished';
       state.vx=state.vz=0;
@@ -253,7 +256,9 @@ function advance(state, input, dt, obstacles) {
   const express=isHighway(state);
   const gear = EQUIPMENT.find((item) => item.id === state.equipment);
   const vehicle=vehicleFor(state.vehicle),service=serviceFor(state);
+  const advanced=advancedCourse(state.course),feel=DRIVING_FEEL[state.vehicle];
   const protection=gear.protection*vehicle.protection;
+  const previousTime=state.elapsed;
   state.elapsed += dt;
   if(isHighway(state)&&state.z<highwayStop(state.highwayExit,state.level,state.course).z-90) {
     state.highwayExit+=1;
@@ -288,28 +293,39 @@ function advance(state, input, dt, obstacles) {
     }
   }
   const length = Math.hypot(input.x, input.z);
-  const boosting = length > 0 && (state.boostTimer > 0 || (input.boost && state.battery > 1));
+  const braking=advanced&&Boolean(input.brake);
+  state.braking=braking;
+  const boosting = !braking&&length > 0 && (state.boostTimer > 0 || (input.boost && state.battery > 1));
   state.boosting = boosting;
   const wet = !express&&state.y < 0.3 && level.puddles.some((p) => Math.hypot(state.x-p.x,state.z-p.z) < p.radius);
   const section=state.course?roadSection(state.z,state.course):null;
   const turning=section?.kind==='sweeper'&&section.progress>.2&&section.progress<.85;
-  let shoulder=false,followingFork=false;
+  let shoulder=false,followingFork=false,expressLane=false;
   if(state.course) {
     const fork=highwayFork(state.z,state.level,state.course);
     const stop=highwayStop(Math.max(0,Math.round((-state.z-180)/HIGHWAY_EXIT_SPACING)),state.level,state.course);
     const slip=stop.side*(14+20*Math.sin(Math.max(0,Math.min(1,(state.z-stop.z+60)/120))*Math.PI));
     const onFork=fork.progress>0&&fork.progress<1&&Math.abs(state.x-fork.x)<fork.width/2+1;
     followingFork=onFork;
+    expressLane=advanced&&fork.progress>0&&fork.progress<1&&!onFork
+      &&Math.abs(state.x-highwayX(state.z,state.level,state.course))<12;
     const onExit=Math.abs(state.z-stop.z)<65&&Math.abs(state.x-highwayX(state.z,state.level,state.course)-slip)<6;
     shoulder=Math.abs(state.x-highwayX(state.z,state.level,state.course))>15&&!onFork&&!onExit;
   }
+  const oldGrip=state.grip;
   state.grip=shoulder?.65:turning&&boosting&&!followingFork?.5:1;
-  const speed = (boosting ? (level.turbo + gear.turbo + (state.boostTimer > 0 ? 2 : 0))*vehicle.turbo : baseSpeedFor(state)) * (wet ? 0.78 : shoulder?.65:1);
+  state.gripRecovery=Math.max(0,state.gripRecovery-dt);
+  if(advanced&&oldGrip<1&&state.grip===1&&Math.hypot(state.vx,state.vz)>5)state.gripRecovery=.65;
+  state.routeLane=followingFork?'cut':expressLane?'express':shoulder?'shoulder':'road';
+  const speed = (boosting ? (level.turbo + gear.turbo + (state.boostTimer > 0 ? 2 : 0))*vehicle.turbo : baseSpeedFor(state))
+    * (wet ? 0.78 : shoulder?.65:1)*(expressLane?1.1:1);
   const draining = boosting && state.boostTimer === 0;
   state.battery = Math.max(0, Math.min(state.capacity, state.battery + (draining ? -28 : 17) * dt));
-  const blend = 1 - Math.exp(-(wet ? 2.4 : length ? 6.3*(turning&&boosting&&!followingFork?.5:1) : 10)*vehicle.handling * dt);
-  const dx = length ? input.x / length : 0;
-  const dz = length ? input.z / length : 0;
+  const response=advanced?(braking?feel.brake:length?feel.throttle*(turning&&boosting&&!followingFork?.5:1):4)
+    :(wet ? 2.4 : length ? 6.3*(turning&&boosting&&!followingFork?.5:1) : 10)*vehicle.handling;
+  const blend = 1 - Math.exp(-response*dt);
+  const dx = !braking&&length ? input.x / length : 0;
+  const dz = !braking&&length ? input.z / length : 0;
   const oldVX = state.vx, oldVZ = state.vz;
   state.vx += (dx * speed - state.vx) * blend;
   state.vz += (dz * speed - state.vz) * blend;
@@ -490,6 +506,7 @@ function advance(state, input, dt, obstacles) {
   event.hit = damagingHit;
   event.actor = damagingHit && actorHit;
   event.bonuses.push(...updateMissions(state));
+  trackSections(state,startZ,previousTime);
   return event;
 }
 
@@ -512,7 +529,7 @@ export function resultFor(state) {
   if(state.course) {
     const goals=state.missions.filter((goal)=>goal.done).length;
     const medal=state.phase!=='finished'||state.points===0?'none'
-      :goals===3&&state.delivered>=2&&average>=90?'gold':goals>=2?'silver':'bronze';
+      :goals===3&&state.delivered>=(courseDuration(state.course)>90?5:2)&&average>=90?'gold':goals>=2?'silver':'bronze';
     return {average,medal,score:Math.max(0,Math.round(state.points))};
   }
   if(state.mode==='arcade') {

@@ -37,12 +37,15 @@ export function createVehicleModel(id,{box,cylinder,sphere,mesh}) {
     return bar;
   }
   function seated(parent,x,y,z,color,helmet=false) {
-    box(.34,.48,.26,color,x,y+.17,z,.08,parent);
-    sphere(.2,0xd9b48c,x,y+.59,z+.03,parent);
-    sphere(.21,helmet?cream:0x5d4945,x,y+.7,z,parent,[1,.6,1]);
+    const driver=parent===body;
+    const torso=box(.34,.48,.26,color,x,y+.17,z,.08,parent);
+    const head=sphere(.2,0xd9b48c,x,y+.59,z+.03,parent);
+    const hat=sphere(.21,helmet?cream:0x5d4945,x,y+.7,z,parent,[1,.6,1]);
+    if(driver)for(const [object,role] of [[torso,'jacket'],[head,'skin'],[hat,'hat']])object.userData.driverRole=role;
     for(const side of [-1,1]) {
       box(.13,.15,.4,dark,x+side*.11,y-.09,z+.12,.04,parent);
-      rod([x+side*.2,y+.3,z],[x+side*.24,y+.1,z+.4],.055,color,parent);
+      const arm=rod([x+side*.2,y+.3,z],[x+side*.24,y+.1,z+.4],.055,color,parent);
+      if(driver)arm.userData.driverRole='jacket';
     }
   }
   function parcelBox(x,y,z) {
@@ -128,7 +131,7 @@ export function createVehicleModel(id,{box,cylinder,sphere,mesh}) {
         box(1.64,.12,1.65,vehicle.color,0,roof,-.14,.06,body);
         for(const x of [-.57,.57])light(.35,.13,.04,0xffe6a3,x,.92,1.52);
       }
-      seated(body,-.35,.9,0,0x587b86);
+      if(id!=='robotaxi')seated(body,-.35,.9,0,0x587b86);
       seated(passenger,.35,.9,0,0xd38f9e);
       if(offroad) {
         const spare=cylinder(.39,.39,.2,dark,0,1.04,-1.62,body,20);spare.rotation.x=Math.PI/2;
@@ -137,6 +140,12 @@ export function createVehicleModel(id,{box,cylinder,sphere,mesh}) {
       if(id==='car') {
         box(.56,.23,.32,0xffe0a1,0,1.99,-.15,.04,body);
         for(const x of [-.16,0,.16])box(.07,.08,.01,dark,x,2,-.32,.005,body);
+      }
+      if(id==='robotaxi') {
+        cylinder(.23,.28,.2,dark,0,2.02,-.14,body,16);
+        light(.42,.09,.35,0x82f0e0,0,2.15,-.14);
+        light(1.48,.06,.04,0x82f0e0,0,.97,1.53);
+        box(.45,.18,.5,0xb4f1e6,-.35,1.17,0,.05,body);
       }
     }
     for(const x of [-.57,.57])light(.34,.11,.04,0xee737c,x,.86,truck?-1.98:-1.52);

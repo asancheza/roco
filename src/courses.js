@@ -3,6 +3,19 @@ export const COURSES=[
   {id:'atlantic-line-v1',name:'Atlantic Line',level:8,vehicle:'moto',description:'A motorbike, ocean bridges and precision forks.',sections:['launch','bridge','sweeper','coast','tunnel','split']},
   {id:'skyline-shift-v1',name:'Skyline Shift',level:10,vehicle:'car',description:'Smooth VIP trips through Dubai and its canal links.',sections:['launch','tunnel','sweeper','split','bridge','coast']},
 ];
+for(const course of [...COURSES])COURSES.push({...course,id:course.id.replace('-v1','-v2'),advanced:true,duration:90});
+COURSES.push({id:'harbor-tour-v1',name:'Harbor Tour',level:5,vehicle:'car',advanced:true,duration:240,
+  description:'Four minutes: downtown avenues, working harbor and ocean coast.',
+  sections:['launch','sweeper','tunnel','split','bridge','split','sweeper','tunnel','coast','sweeper','bridge','coast'],
+  districts:['Downtown','Harbor','Coast']});
+export const QUICK_COURSES=COURSES.filter((course)=>course.advanced&&course.duration===90);
+export const LONG_COURSE='harbor-tour-v1';
+export function courseDuration(course) {return course?courseFor(course).duration??90:90;}
+export function advancedCourse(course) {return Boolean(course&&courseFor(course).advanced);}
+export function courseDistrict(z,course) {
+  const preset=courseFor(course),section=roadSection(z,course);
+  return preset.districts?.[Math.floor(section.index/4)%preset.districts.length]??null;
+}
 export const SECTION_LENGTH=300;
 const MIXES=[
   [
@@ -31,9 +44,11 @@ export function challengeKey(course,mix) {
   if(!Number.isInteger(mix)||mix<0||mix>=MIXES.length)throw new RangeError('Unknown goal mix');
   return `${course}:${mix}`;
 }
-export function courseGoals(mix) {
+export function courseGoals(mix,course=null) {
   if(!Number.isInteger(mix)||mix<0||mix>=MIXES.length)throw new RangeError('Unknown goal mix');
-  return MIXES[mix].map((goal)=>({...goal,value:0,done:false}));
+  return MIXES[mix].map((goal)=>({...goal,
+    ...(course===LONG_COURSE&&goal.id==='deliveries'?{title:'Complete 5 trips',target:5}:{}),
+    value:0,done:false}));
 }
 export function roadSection(z,course) {
   const route=courseFor(course),index=Math.max(0,Math.floor((30-z)/SECTION_LENGTH));
@@ -42,12 +57,18 @@ export function roadSection(z,course) {
 }
 export function courseCoach(state) {
   if(!state.course)return '';
+  if(advancedCourse(state.course)) {
+    if(state.elapsed<5)return 'W / forward: drive. Shift: turbo. B / BRAKE: slow down.';
+    if(state.routeLane==='cut')return 'Technical cut: stay on the cyan pavement. Shorter, narrower, no lane bonus.';
+    if(state.routeLane==='express')return 'Express road: longer, wider, +10% speed. Carry your momentum.';
+  }
   if(state.elapsed<5)return 'Hold W / forward to drive. Add Shift / turbo on the open road.';
   if(state.z>-140&&!state.forks)return 'Optional: follow the whole cyan fork. The main road is always safe.';
   if(!state.delivered&&!state.missedExits)return 'Move onto the green exit. Your job completes automatically.';
   const section=roadSection(state.z,state.course);
   if(section.kind==='sweeper')return state.apexPending===section.index
     ?'Apex nailed. Hold turbo through the end of the yellow section!'
+    :advancedCourse(state.course)?'Brake before the yellow apex. Release the brake, then turbo out.'
     :'Follow the yellow line. Release turbo at the apex, then accelerate out.';
   if(state.missedExits&&!state.delivered)return 'Missed an exit? Keep going and take the next green one.';
   if(!state.contracts&&state.elapsed<35)return 'Choose 2 / Express for a bigger fare, or keep the nearby Local job.';

@@ -21,3 +21,12 @@ export function replayAt(samples,time) {
   const angle=Math.atan2(Math.sin(b[4]-a[4]),Math.cos(b[4]-a[4]));
   return {x:a[1]+(b[1]-a[1])*t,y:a[2]+(b[2]-a[2])*t,z:a[3]+(b[3]-a[3])*t,heading:a[4]+angle*t};
 }
+export function replayTimeAtZ(samples,z) {
+  if(!samples||samples.length<2||!Number.isFinite(z))return null;
+  for(let i=1;i<samples.length;i++) {
+    const a=samples[i-1],b=samples[i];
+    if(b[3]<a[3]&&z<=a[3]&&z>=b[3])
+      return a[0]+(b[0]-a[0])*(a[3]-z)/(a[3]-b[3]);
+  }
+  return null;
+}

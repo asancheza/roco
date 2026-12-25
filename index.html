@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0b0b0f" />
-  <meta name="description" content="Roco: one-click 90-second highway runs, skill routes and shareable score challenges. Seven vehicles, twelve destinations and classic modes. Free in your browser." />
+  <meta name="description" content="Roco: 90-second skill runs, a four-minute harbor tour and shareable challenges. Eight vehicles, an autonomous AI taxi, driver avatars and twelve destinations. Free in your browser." />
   <meta property="og:title" content="Roco — Small robot. Meet the whole fleet." />
   <meta property="og:description" content="One click. Ninety seconds. Find the apex, beat your record and challenge a friend to the same road, ride and goal mix. No accounts required." />
   <meta property="og:type" content="website" />
@@ -26,7 +26,7 @@
       <a class="release-tag" href="#gameplay"><span></span> QUICK RUNS <span class="release-divider">/</span> 90 SECONDS. SAME ROAD. YOUR RECORD. <span>→</span></a>
       <h1>Small robot.<br /><span>Meet the whole fleet.</span></h1>
       <p class="hero-copy">Jump straight onto the highway. Find the apex. Chase the next fork.<br class="desktop-break" /> A fixed 90 seconds to beat your best, then challenge a friend to the same run.</p>
-      <div class="hero-actions"><a class="button button-primary" href="./play/?quick=1">Quick play · 90s <span>↗</span></a><a class="button button-quiet" href="./play/">Fleet, destinations and classic modes <span>↗</span></a></div>
+      <div class="hero-actions"><a class="button button-primary" href="./play/?quick=1">Quick play · 90s <span>↗</span></a><a class="button button-quiet" href="./play/?challenge=harbor-tour-v1">Harbor Tour · 4 min <span>↗</span></a></div>
       <div class="hero-meta"><span><i></i> 3D in your browser</span><span>No downloads</span><span>Keyboard and touch controls</span></div>
       <div class="game-window">
         <div class="window-toolbar"><div class="window-dots"><i></i><i></i><i></i></div><span>roco / quick-runs / night-flow</span><span class="window-status"><i></i> READY TO ROLL</span></div>
@@ -41,7 +41,7 @@
     </section>
 
     <section id="fleet" class="section page-width">
-      <div class="section-heading"><span class="section-label"><i></i> CHOOSE YOUR RIDE</span><h2>One fleet.<br />Seven ways to play.</h2><p>More than different bodies: different speed, handling and protection. Deliveries, passengers and moving jobs, with automatic service at highway exits. Every vehicle is available from the start.</p></div>
+      <div class="section-heading"><span class="section-label"><i></i> CHOOSE YOUR RIDE</span><h2>One fleet.<br />Eight ways to play.</h2><p>Different speed, handling and protection. Deliveries, passengers and moving jobs. Choose a driver avatar and body decoration, or let the AI taxi drive on highways. Every vehicle is available from the start.</p></div>
       <div class="fleet-grid">
         <a class="fleet-card" href="./play/?vehicle=roco"><img src="./images/vehicle-roco.png" width="720" height="440" alt="Roco, the original six-wheel robot, carrying a delivery box." loading="lazy" /><div><span>DELIVERIES</span><h3>Roco <b>↗</b></h3><p>The original all-rounder.</p></div></a>
         <a class="fleet-card" href="./play/?vehicle=bike"><img src="./images/vehicle-bike.png" width="720" height="440" alt="Turquoise cargo bike with a helmeted rider and a rear delivery box." loading="lazy" /><div><span>DELIVERIES</span><h3>Cargo bike <b>↗</b></h3><p>Light and nimble.</p></div></a>
@@ -50,16 +50,17 @@
         <a class="fleet-card" href="./play/?vehicle=offroad"><img src="./images/vehicle-offroad.png" width="720" height="440" alt="Green 4x4 with large wheels, a roof rack and passengers." loading="lazy" /><div><span>PASSENGERS</span><h3>4x4 Explorer <b>↗</b></h3><p>Sturdy and well protected.</p></div></a>
         <a class="fleet-card" href="./play/?vehicle=cyber"><img src="./images/vehicle-cyber.png" width="720" height="440" alt="Silver pickup with angular bodywork and a front light bar." loading="lazy" /><div><span>PASSENGERS</span><h3>Cyber pickup <b>↗</b></h3><p>Wide turns. Big turbo.</p></div></a>
         <a class="fleet-card" href="./play/?vehicle=truck"><img src="./images/vehicle-truck.png" width="720" height="440" alt="Blue moving truck carrying a sofa and boxes." loading="lazy" /><div><span>MOVING JOBS</span><h3>Moving truck <b>↗</b></h3><p>Fragile cargo. Bigger rewards.</p></div></a>
+        <a class="fleet-card" href="./play/?city=tokyo&amp;vehicle=robotaxi"><img src="./images/vehicle-robotaxi.png" width="720" height="440" alt="Turquoise driverless AI taxi with a glowing rooftop sensor." loading="lazy" /><div><span>AUTONOMOUS PASSENGERS</span><h3>AI taxi <b>↗</b></h3><p>Choose the jobs. Let it drive.</p></div></a>
       </div>
-      <p class="fleet-note">Same arcade controls. Separate records, ghosts and mastery for each vehicle. Earn paints, aurora lights, gold wheels and titles through driving challenges. All style, never extra power.</p>
+      <p class="fleet-note">Eight vehicles, three services. Driver avatars, racing stripes and checker decoration are cosmetic only. Earn paints, lights and wheels. AI taxi Autodrive is a local game simulation, available on classic highways; assisted rides never set records or earn mastery.</p>
     </section>
 
     <section id="gameplay" class="section page-width">
       <div class="section-heading"><span class="section-label"><i></i> MORE THAN BEATING THE CLOCK</span><h2>The journey<br />scores points too.</h2><p>Your ride. Your rhythm. Find your route, chain your moves and turn every job into a little adventure. The next exit could change your record.</p></div>
       <div class="feature-grid">
-        <article class="feature-card"><div class="feature-visual turbo-visual"><span>ϟ</span><i></i><i></i><i></i><span class="mini-tag">SLOW IN · FAST OUT</span></div><span class="feature-number">01 / FIND YOUR LINE</span><h3>More skill. Not more obstacles.</h3><p>Lift turbo at the yellow apex, then accelerate out. Tunnels, ocean links and coastal sections change the rhythm. Cyan forks get narrower and pay more; the main road stays open.</p></article>
+        <article class="feature-card"><div class="feature-visual turbo-visual"><span>ϟ</span><i></i><i></i><i></i><span class="mini-tag">SLOW IN · FAST OUT</span></div><span class="feature-number">01 / FIND YOUR LINE</span><h3>Short cut or fast road?</h3><p>Brake with B before the yellow apex. Choose the shorter, narrower cyan cut or the longer, wider main road with +10% speed. A camera that looks ahead and arrows on the asphalt help you make the call.</p></article>
         <article class="feature-card"><div class="feature-visual combo-visual"><span>1 <b>→</b> <em>2</em></span><span class="mini-tag">YOUR NEXT JOB</span></div><span class="feature-number">02 / MAKE THE CALL</span><h3>Next exit or bigger fare?</h3><p>Choose a nearby stop or a longer contract with 800 base points on top, multiplied by your combo. Beat a rush deadline or keep VIP cargo at 95% care.</p></article>
-        <article class="feature-card"><div class="feature-visual combo-visual"><span>YOU <b>→</b> <em>YOU+</em></span><span class="mini-tag">CHALLENGE A FRIEND</span></div><span class="feature-number">03 / BEAT YOUR BEST</span><h3>Same road. Same ride. Your score.</h3><p>Three fixed 90-second courses, three goal mixes and separate ghosts. Retry the same run or try a new mix. Share your course and score without accounts. Friendly competition, not a verified leaderboard.</p></article>
+        <article class="feature-card"><div class="feature-visual combo-visual"><span>YOU <b>→</b> <em>YOU+</em></span><span class="mini-tag">CHALLENGE A FRIEND</span></div><span class="feature-number">03 / BEAT YOUR BEST</span><h3>See where you gained time.</h3><p>Three 90-second courses and a four-minute downtown, harbor and coast tour. Live time gaps at equal distance, section records and a finish breakdown. Share the same road, ride and goals. Friendly competition, not a verified leaderboard.</p></article>
       </div>
     </section>
 
@@ -83,7 +84,7 @@
 
     <section id="controls" class="section page-width controls-section">
       <div><span class="section-label"><i></i> READY IN A MOMENT</span><h2>Easy to drive.<br /><span>Hard to put down.</span></h2><p>City: pick up your order, passenger or furniture and complete the job with F. Highway: follow the road and take your exit for automatic service.<br />Your best score is saved per vehicle in this browser.</p></div>
-      <div class="keyboard-card"><div><kbd>W A S D</kbd><span>Drive · arrow keys work too</span></div><div><kbd>SHIFT</kbd><span>Rechargeable turbo</span></div><div><kbd>1 / 2</kbd><span>Choose Local / Express on highways</span></div><div><kbd>F / G</kbd><span>Pick up or deliver / accept two orders</span></div><div><kbd>DRAG</kbd><span>Rotate the camera · Q / E works too</span></div><div><kbd>ESC / R</kbd><span>Pause / recover · R retries after a shift</span></div><p>Space to jump. Touch controls and job buttons on smaller screens. Sound is optional and off by default. Requires WebGL 2.</p></div>
+      <div class="keyboard-card"><div><kbd>W A S D</kbd><span>Drive · arrow keys work too</span></div><div><kbd>SHIFT / B</kbd><span>Turbo / brake in new courses</span></div><div><kbd>1 / 2</kbd><span>Choose Local / Express on highways</span></div><div><kbd>T</kbd><span>AI taxi Autodrive / manual takeover</span></div><div><kbd>F / G</kbd><span>Pick up or deliver / accept two orders</span></div><div><kbd>ESC / R</kbd><span>Pause / recover · R retries after a shift</span></div><p>Space to jump. Drag or Q / E rotates the city camera. Touch controls on smaller screens. Sound is optional and off by default. Requires WebGL 2.</p></div>
     </section>
     <section class="last-call page-width"><span class="section-label">YOUR NEXT RUN IS WAITING.</span><h2>See you on the road.</h2><p>One click. Ninety seconds. One more run.</p><a class="button button-primary" href="./play/?quick=1">Quick play · 90s <span>↗</span></a></section>
   </main>

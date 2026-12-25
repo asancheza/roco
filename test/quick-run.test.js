@@ -14,7 +14,7 @@ function place(state,z,speed=baseSpeedFor(state)) {
   return {x:-Math.sin(yaw),z:-Math.cos(yaw)};
 }
 test('quick courses lock the ride and equipment and end at 90 seconds despite deliveries and pause',()=>{
-  for(const course of COURSES) {
+  for(const course of COURSES.filter((course)=>!course.advanced)) {
     const state=playing(course.id);
     assert.equal(state.level,course.level);assert.equal(state.vehicle,course.vehicle);
     assert.equal(state.equipment,'balanced');assert.equal(state.mode,'arcade');
@@ -51,7 +51,7 @@ test('lifting at a yellow apex and accelerating out earns each skill reward only
   }
 });
 test('quick roads have continuous varied sections, graded reachable forks and non-blocking shoulders',()=>{
-  for(const course of COURSES) {
+  for(const course of COURSES.filter((course)=>!course.advanced)) {
     assert.equal(new Set(Array.from({length:6},(_,i)=>roadSection(20-i*300,course.id).kind)).size,6);
     for(let boundary=30;boundary>-1800;boundary-=300) {
       assert.ok(Math.abs(highwayX(boundary-.001,course.level,course.id)-highwayX(boundary+.001,course.level,course.id))<.01);

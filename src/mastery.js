@@ -9,8 +9,14 @@ export const COSMETICS=[
   {id:'alloy',slot:'wheels',name:'Gold wheels',stat:'forks',target:1},
 ];
 const stats=['runs','deliveries','clean','flows','forks','bestCombo'];
+export const AVATARS=[
+  {id:'classic',name:'Classic driver',jacket:0x587b86,skin:0xd9b48c,hat:0x5d4945},
+  {id:'courier',name:'Neon courier',jacket:0x93c8bc,skin:0xb7805a,hat:0xe9ba68},
+  {id:'explorer',name:'Coast explorer',jacket:0xd99883,skin:0xf0c9ae,hat:0x608fa7},
+];
+export const LIVERIES=[{id:'plain',name:'Clean body'},{id:'stripes',name:'Racing stripes'},{id:'checker',name:'Taxi checker'}];
 export function newMastery() {
-  return {runs:0,deliveries:0,clean:0,flows:0,forks:0,bestCombo:0,paint:'stock',lights:false,wheels:false};
+  return {runs:0,deliveries:0,clean:0,flows:0,forks:0,bestCombo:0,paint:'stock',lights:false,wheels:false,avatar:'classic',livery:'plain'};
 }
 export function masteryFor(profile,vehicle) {return profile.mastery?.[vehicle]??newMastery();}
 export function unlockedCosmetic(mastery,item) {return mastery[item.stat]>=item.target;}
@@ -22,6 +28,8 @@ export function validMasteryBank(bank) {
     &&Object.entries(bank).every(([id,m])=>VEHICLES.some((v)=>v.id===id)&&m
       &&stats.every((stat)=>Number.isSafeInteger(m[stat])&&m[stat]>=0)
       &&typeof m.lights==='boolean'&&typeof m.wheels==='boolean'
+      &&(m.avatar===undefined||AVATARS.some((item)=>item.id===m.avatar))
+      &&(m.livery===undefined||LIVERIES.some((item)=>item.id===m.livery))
       &&COSMETICS.some((item)=>item.slot==='paint'&&item.id===m.paint&&unlockedCosmetic(m,item))
       &&COSMETICS.every((item)=>item.slot==='paint'||!m[item.slot]||unlockedCosmetic(m,item))));
 }
@@ -30,6 +38,12 @@ export function equipCosmetic(profile,vehicle,id) {
   if(!item||!unlockedCosmetic(m,item))throw new RangeError('Cosmetic is locked or unknown');
   if(!VEHICLES.some((v)=>v.id===vehicle))throw new RangeError('Unknown vehicle');
   return {...profile,mastery:{...profile.mastery,[vehicle]:{...m,[item.slot]:item.slot==='paint'?id:!m[item.slot]}}};
+}
+export function equipStyle(profile,vehicle,slot,id) {
+  if(!VEHICLES.some((item)=>item.id===vehicle))throw new RangeError('Unknown vehicle');
+  const catalog=slot==='avatar'?AVATARS:slot==='livery'?LIVERIES:null;
+  if(!catalog?.some((item)=>item.id===id))throw new RangeError('Unknown driver or vehicle style');
+  return {...profile,mastery:{...profile.mastery,[vehicle]:{...masteryFor(profile,vehicle),[slot]:id}}};
 }
 export function recordMastery(profile,state) {
   const previous=masteryFor(profile,state.vehicle);
