@@ -2,12 +2,13 @@ import { LEVELS, EQUIPMENT } from './levels.js';
 import { resultFor } from './game.js';
 import {VEHICLES} from './fleet.js';
 import {validMasteryBank,recordMastery} from './mastery.js';
+import {COURSES,challengeKey} from './courses.js';
 
 export const PROFILE_KEY = 'roco-progress-v1';
 export const MEDALS = { none: 'No medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 const ranks = ['none', 'bronze', 'silver', 'gold'];
 export function emptyProfile() {
-  return { version: 1, unlocked: 0, equipment: 'balanced', vehicle:'roco',fleet:{},mastery:{},...emptyBank() };
+  return { version: 1, unlocked: 0, equipment: 'balanced', vehicle:'roco',fleet:{},mastery:{},challenges:{},quickRuns:0,...emptyBank() };
 }
 function emptyBank() {return {records:Array(LEVELS.length).fill(null),arcadeRecords:Array(LEVELS.length).fill(null),ghosts:Array(LEVELS.length).fill(null)};}
 const noRecords=Object.freeze(Array(LEVELS.length).fill(null));
@@ -15,9 +16,15 @@ export function recordsFor(profile,mode,vehicle='roco') {
   const key=mode==='arcade'?'arcadeRecords':'records';
   return vehicle==='roco'?profile[key]:profile.fleet[vehicle]?.[key]??noRecords;
 }
-export function ghostFor(profile,level,vehicle='roco') {return (vehicle==='roco'?profile:profile.fleet[vehicle])?.ghosts[level]??null;}
+export function runRecord(profile,state) {
+  return state.course?profile.challenges?.[challengeKey(state.course,state.mix)]??null:recordsFor(profile,state.mode,state.vehicle)[state.level];
+}
+export function ghostFor(profile,level,vehicle='roco',course=null,mix=0) {
+  return course?profile.challenges?.[challengeKey(course,mix)]?.ghost??null:(vehicle==='roco'?profile:profile.fleet[vehicle])?.ghosts[level]??null;
+}
 export function saveGhost(profile,state,trace) {
-  (state.vehicle==='roco'?profile:profile.fleet[state.vehicle]).ghosts[state.level]=trace;
+  if(state.course)profile.challenges[challengeKey(state.course,state.mix)].ghost=trace;
+  else (state.vehicle==='roco'?profile:profile.fleet[state.vehicle]).ghosts[state.level]=trace;
 }
 function validRecord(r,arcade=false) {
   return r===null||Boolean(r&&Number.isFinite(r.score)&&r.score>=0&&Number.isFinite(r.time)&&r.time>=0
@@ -34,6 +41,13 @@ function validBank(bank) {
   return bank&&['records','arcadeRecords','ghosts'].every((key)=>Array.isArray(bank[key])&&bank[key].length===LEVELS.length
     &&bank[key].every((item)=>key==='ghosts'?validGhost(item):validRecord(item,key==='arcadeRecords')));
 }
+const challengeKeys=new Set(COURSES.flatMap((course)=>[0,1,2].map((mix)=>challengeKey(course.id,mix))));
+function validChallenges(bank) {
+  return bank&&typeof bank==='object'&&!Array.isArray(bank)
+    &&Object.entries(bank).every(([key,record])=>challengeKeys.has(key)&&record&&validRecord(record,true)
+      &&record.time===90&&Number.isSafeInteger(record.runs)&&record.runs>0
+      &&validGhost(record.ghost)&&(record.ghost===null||record.ghost.length<=300));
+}
 export function readProfile(storage) {
   const raw = storage.getItem(PROFILE_KEY);
   if (raw === null) return emptyProfile();
@@ -42,6 +56,8 @@ export function readProfile(storage) {
     || !EQUIPMENT.some((item) => item.id === profile.equipment && item.unlock <= profile.unlocked)
     || profile.vehicle!==undefined&&!VEHICLES.some((item)=>item.id===profile.vehicle)
     || profile.mastery!==undefined&&!validMasteryBank(profile.mastery)
+    || profile.challenges!==undefined&&!validChallenges(profile.challenges)
+    || profile.quickRuns!==undefined&&(!Number.isSafeInteger(profile.quickRuns)||profile.quickRuns<0)
     || profile.fleet!==undefined&&(!profile.fleet||typeof profile.fleet!=='object'||Array.isArray(profile.fleet)
       ||Object.entries(profile.fleet).some(([id,bank])=>!VEHICLES.some((item)=>item.id===id&&id!=='roco')||!validBank(bank)))
     || !Array.isArray(profile.records) || ![3,6,LEVELS.length].includes(profile.records.length)
@@ -56,6 +72,8 @@ export function readProfile(storage) {
   profile.vehicle??='roco';
   profile.fleet??={};
   profile.mastery??={};
+  profile.challenges??={};
+  profile.quickRuns??=0;
   return profile;
 }
 export function writeProfile(storage, profile) {
@@ -65,6 +83,16 @@ export function recordRun(profile, state) {
   const arcade=state.mode==='arcade';
   if (state.phase !== 'finished' || (arcade?state.timeLeft!==0:state.delivered !== 3)) throw new Error('The shift has not finished.');
   const result = resultFor(state);
+  if(state.course) {
+    if(Math.abs(state.elapsed-90)>1e-6)throw new Error('The 90-second run has not finished.');
+    const key=challengeKey(state.course,state.mix),previous=profile.challenges?.[key];
+    return {...profile,quickRuns:(profile.quickRuns??0)+1,mastery:recordMastery(profile,state),
+      challenges:{...profile.challenges,[key]:{
+        score:Math.max(previous?.score??0,result.score),time:90,average:Math.max(previous?.average??0,result.average),
+        medal:previous&&ranks.indexOf(previous.medal)>ranks.indexOf(result.medal)?previous.medal:result.medal,
+        delivered:Math.max(previous?.delivered??0,state.delivered),runs:(previous?.runs??0)+1,ghost:previous?.ghost??null,
+      }}};
+  }
   const key=arcade?'arcadeRecords':'records';
   const vehicle=state.vehicle??'roco';
   const bank=vehicle==='roco'?profile:profile.fleet[vehicle]??emptyBank();

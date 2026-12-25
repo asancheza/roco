@@ -148,6 +148,29 @@ h1 span{font-family:inherit;font-style:normal;font-weight:650;color:#aeb8d4;lett
 .vehicle-card[aria-pressed=true] strong{color:var(--green)}
 .vehicle-summary{font-size:11px;line-height:1.75;color:#aab1bf;margin:13px 0 22px}
 .mastery-note{font-size:11px;line-height:1.7;color:#aab1bf}
+.intro .quick-note{max-width:380px;font-size:10px;line-height:1.6;color:#aeb8ca;margin:12px 0}
+.intro>.secondary-button{padding:10px 15px;font-size:11px;margin:0}
+.course-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.course-card{color:#eef1f7;background:#1c2330;border:1px solid #8bcbd738;border-radius:10px;text-align:left;padding:14px}
+.course-card strong,.course-card span,.course-card small{display:block}
+.course-card strong{font-size:13px;color:#b5e3eb}
+.course-card span{font-size:10px;color:#c5d5ba;margin-top:8px}
+.course-card small{font-size:10px;color:#aeb8ca;line-height:1.6;margin-top:8px}
+.share-url{width:100%;padding:10px;margin-top:14px;border:1px solid #ffffff30;border-radius:7px;background:#10141c;color:#c7e4ea;font-size:11px}
+.finish-card #share-status{font-size:10px;line-height:1.5;margin:12px 0}
+.quick-run .bonus-pop{top:43%}
+@media(max-height:800px){.intro .quick-note{margin:8px 0}.intro .intro-routes{margin-top:16px}}
+@media(max-height:750px){.intro{top:52%}.intro h1{font-size:56px;letter-spacing:-3px;margin:15px 0}.intro .intro-routes{display:none}}
+@media(max-width:600px){
+  .course-list{grid-template-columns:1fr}
+  .intro .quick-note{font-size:9px;max-width:270px}
+  .intro>.secondary-button{font-size:10px;padding:8px 12px}
+  .intro .intro-description{margin:15px 0}
+  .quick-run .job-board>div:first-child{display:none}
+  .quick-run .arcade-score{top:175px}
+  .quick-run .arcade-score>strong{font-size:22px;margin:4px 0}
+  .quick-run .arcade-score .combo-track{display:none}
+}
 .cosmetic-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:12px 0 24px}
 .cosmetic-card{padding:12px 9px;border-radius:8px;background:#1c1f28;border:1px solid #ffffff20;text-align:left;color:#eef1f7}
 .cosmetic-card strong,.cosmetic-card span{display:block;font-size:11px}

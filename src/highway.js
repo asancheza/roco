@@ -1,3 +1,5 @@
+import {roadSection} from './courses.js';
+
 export const HIGHWAY_WIDTH=28;
 export const HIGHWAY_EXIT_SPACING=420;
 export const HIGHWAY_ROUTES={
@@ -10,28 +12,38 @@ export const HIGHWAY_ROUTES={
   11:{slug:'iceland',name:'Iceland · Aurora',theme:'iceland',tag:'Aurora Ring Road',sky:0x101f2a,sun:0x9fcddd,ground:0x33474b,water:0x1c3745,shore:0x77938b,road:0x374c58,accent:0x87edb9,curve:25,period:230,hill:6,stops:['Vík','Jökulsárlón','Höfn']},
 };
 export function highwayRoute(level=5) {return HIGHWAY_ROUTES[level];}
-export function highwayX(z,level=5) {
+export function highwayX(z,level=5,course=null) {
   const route=highwayRoute(level);
-  return Math.sin(z/route.period)*route.curve+Math.sin(z/470)*18;
+  const section=course?roadSection(z,course):null;
+  const p=section?Math.max(0,Math.min(1,(section.progress-.15)/.75)):0;
+  return Math.sin(z/route.period)*route.curve+Math.sin(z/470)*18
+    +(section?.kind==='sweeper'?section.side*22*Math.sin(p*Math.PI)**2:0);
 }
-export function highwayYaw(z,level=5) {
+export function highwayYaw(z,level=5,course=null) {
+  if(course)return Math.atan((highwayX(z+.1,level,course)-highwayX(z-.1,level,course))/.2);
   const route=highwayRoute(level);
   return Math.atan(Math.cos(z/route.period)*route.curve/route.period+Math.cos(z/470)*18/470);
 }
-export function highwayHeight(z,level=5) {
+export function highwayHeight(z,level=5,course=null) {
   const route=highwayRoute(level);
-  return route.hill*(0.5+0.5*Math.sin(z/140))**2;
+  const section=course?roadSection(z,course):null;
+  return route.hill*(0.5+0.5*Math.sin(z/140))**2
+    +(section?.kind==='bridge'?7*Math.sin(section.progress*Math.PI)**2:0);
 }
-export function highwayStop(index,level=5) {
+export function highwayStop(index,level=5,course=null) {
   const z=-180-index*HIGHWAY_EXIT_SPACING;
   const side=index%2===0?1:-1;
-  return {x:highwayX(z,level)+side*34,z,side,name:`Exit ${String(index+1).padStart(2,'0')} · ${highwayRoute(level).stops[index%3]}`};
+  return {x:highwayX(z,level,course)+side*34,z,side,name:`Exit ${String(index+1).padStart(2,'0')} · ${highwayRoute(level).stops[index%3]}`};
 }
-export function highwayFork(z,level=5) {
-  const index=Math.max(0,Math.floor((-z-20)/HIGHWAY_EXIT_SPACING));
-  const stop=highwayStop(index,level),start=stop.z+160,end=stop.z+40;
+export function highwayFork(z,level=5,course=null) {
+  const index=Math.max(0,Math.floor((-z+(course?20:-20))/HIGHWAY_EXIT_SPACING));
+  const stop=highwayStop(index,level,course),grade=course?index%3:1;
+  const length=course?160:120,end=stop.z+40,start=end+length;
   const progress=Math.max(0,Math.min(1,(start-z)/(start-end)));
-  return {index,start,end,progress,side:stop.side,x:highwayX(z,level)+stop.side*30*Math.sin(progress*Math.PI)**2};
+  return {index,start,end,progress,side:stop.side,length,width:course?[10,8,6][grade]:8,
+    required:course?112:85,reward:course?[300,400,550][grade]:300,
+    grade:course?['WARM-UP','FLOW','PRECISION'][grade]:'CYAN',
+    x:highwayX(z,level,course)+stop.side*(course?[20,26,32][grade]:30)*Math.sin(progress*Math.PI)**2};
 }
 export function isHighway(state) {
   return Boolean(highwayRoute(state.level))&&(state.level>5||state.mode==='arcade');

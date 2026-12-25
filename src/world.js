@@ -862,7 +862,7 @@ export function createWorld(canvas) {
     const speed = Math.hypot(state.vx, state.vz);
     const lean=['bike','moto'].includes(state.vehicle) ? .28 : state.vehicle==='roco' ? .2 : .13;
     model.body.rotation.z = -state.turn * Math.min(speed/35,lean) + Math.sin(time * 15) * Math.min(speed / 300, 0.028);
-    const floor=isHighway(state)?highwayHeight(state.z,state.level):0;
+    const floor=isHighway(state)?highwayHeight(state.z,state.level,state.course):0;
     model.body.rotation.x = Math.max(-0.09,Math.min(0.09,-state.acceleration*0.006)) + (state.y-floor>0.1?-0.06:0);
     model.body.position.y = -state.suspension + Math.sin(time * 16) * Math.min(speed / 140, 0.05);
     model.wheels.forEach(({wheel,radius}) => { wheel.rotation.x += speed * dt / radius; });
@@ -886,7 +886,7 @@ export function createWorld(canvas) {
     shadow.material.opacity = Math.max(0.04, 0.14 - (state.y-floor) * 0.04);
     [depotMarker, ...stopMarkers].forEach((item, index) => {
       if(isHighway(state)) {
-        item.group.position.set(activeTarget.x,highwayHeight(activeTarget.z,state.level),activeTarget.z);
+        item.group.position.set(activeTarget.x,highwayHeight(activeTarget.z,state.level,state.course),activeTarget.z);
       } else if(index===0) {
         const depot=depotFor(state.level);
         item.group.position.set(depot.x,0,depot.z);
@@ -938,7 +938,7 @@ export function createWorld(canvas) {
     });
     const service=serviceFor(state);
     waitingPassenger.group.visible=service.id==='passenger'&&(state.stage==='pickup'||isHighway(state))&&state.phase!=='finished';
-    waitingPassenger.group.position.set(activeTarget.x+2,isHighway(state)?highwayHeight(activeTarget.z,state.level)+.15:.15,activeTarget.z);
+    waitingPassenger.group.position.set(activeTarget.x+2,isHighway(state)?highwayHeight(activeTarget.z,state.level,state.course)+.15:.15,activeTarget.z);
     waitingPassenger.group.rotation.y=Math.atan2(state.x-waitingPassenger.group.position.x,state.z-waitingPassenger.group.position.z);
     waitingPassenger.group.userData.arm.rotation.z=-2.3+Math.sin(time*5)*.2;
     dustClock+=dt;
@@ -981,7 +981,7 @@ export function createWorld(canvas) {
       p.object.rotation.z += dt * 3;
       p.object.visible = p.life > 0;
     });
-    return new THREE.Vector3(activeTarget.x, 4.5+(isHighway(state)?highwayHeight(activeTarget.z,state.level):0), activeTarget.z).project(camera);
+    return new THREE.Vector3(activeTarget.x, 4.5+(isHighway(state)?highwayHeight(activeTarget.z,state.level,state.course):0), activeTarget.z).project(camera);
   }
   let ghost,ghostVehicle;
   const ghostMaterial=new THREE.MeshBasicMaterial({color:0x9fe5f5,transparent:true,opacity:.25,depthWrite:false});

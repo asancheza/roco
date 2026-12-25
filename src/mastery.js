@@ -39,6 +39,13 @@ export function recordMastery(profile,state) {
   return {...profile.mastery,[state.vehicle]:next};
 }
 export function runAdvice(state) {
+  if(state.course) {
+    if(!state.delivered)return 'The clock is fixed. Take a green exit for points; jobs do not add time in Quick runs.';
+    if(state.missedExits)return 'Move into the green exit earlier. Retry the same course to learn its lines.';
+    if(!state.apexes)return 'On yellow corners, release turbo before the apex and accelerate through the exit.';
+    if(!state.momentum)return 'You found the apex. Add turbo at the end of the yellow section for a Fast Exit.';
+    return 'Retry this exact course to chase its ghost, or share your score with a friend.';
+  }
   if(!state.delivered)return 'Take the marked exit or finish your first pickup. Every completed job keeps the shift alive.';
   if(state.missedExits)return `You missed ${state.missedExits} exit${state.missedExits===1?'':'s'}. Move into the exit lane earlier.`;
   if(state.collisions)return 'Keep your combo: brake before the corner instead of hitting the scenery.';

@@ -6,7 +6,21 @@ Arcade 3D de transporte con siete vehículos originales: Roco, bici cargo, moto 
 
 The website and in-game UI are in English, including menus, controls, accessibility labels, shift results and error messages. Local place names keep their original spelling. Existing saved progress, records and ghosts are preserved.
 
-## One more run
+## Quick runs: one click, 90 seconds
+
+The main home's **Quick play** button opens `/play/?quick=1` directly on Tokyo's highway, without a garage or a tutorial modal. In-game coaching explains movement, turbo, the optional cyan line and automatic green-exit service while you drive. These runs always end after **90 seconds of active play**: deliveries pay points but never extend the clock. Pause and hidden-tab pause still freeze the simulation.
+
+Three versioned courses fix the road, ride and Balanced equipment for everyone: **Night Flow** (Tokyo / Roco), **Atlantic Line** (Norway / express motorbike) and **Skyline Shift** (Dubai / city taxi). Three equally weighted goal mixes rotate between new Quick runs. **R / One more run** retries exactly the same course and mix; **New course + goals** changes both. Each combination has separate local records and a ghost capped at 300 adaptive samples. Completed runs still earn vehicle cosmetics, but cannot overwrite classic mode records, ghosts, equipment selection or destination progression.
+
+Each course combines six 300-unit section types: launch, sweeper, open-sky tunnel, elevated bridge, coast and split. Yellow sweepers add real bends and less steering grip under turbo; lift turbo at the centered yellow apex for 200 base points, then accelerate out for another 300. Both rewards pay once per section and require grounded forward driving. Rough shoulders slow you without adding solid obstacles. Cyan forks offer warm-up, flow and precision lines: 160 units long, widths 10 / 8 / 6, with rewards of 300 / 400 / 550 base points after following 112 continuous units. The main road is always valid.
+
+**Challenge a friend** copies a link with the versioned course, goal mix and score to beat, for example `play/?challenge=night-flow-v1&mix=0&target=12000`. The recipient gets the same vehicle, equipment, geometry, goals and time limit regardless of saved equipment. Clipboard failures show a selectable link instead. Scores remain local: this is friendly, honor-system competition, not an authenticated or cheat-resistant leaderboard. There are no accounts, analytics or new network services.
+
+For a human playtest, give five new players the Quick play link without explaining the controls. Observe their first successful exit, any unclear instruction and whether they voluntarily start a second and third run. Automated driving checks are not evidence that the game is fun or that real players return.
+
+`npm run smoke:quick` uses actual keys to complete a cyan fork, a delivery, a yellow apex and Fast Exit, then a second delivery. It checks generated tunnel/bridge/coast sections, waits for the real 90-second finish and verifies classic-save isolation, the separate ghost, copying and manually selecting a challenge link, fixed friend challenges, a new mix and phone/tablet controls. It uses the same development-server setup as the other smoke scripts; `ROCO_ASSETS=public/images` refreshes the quick-run hero image.
+
+## Classic modes: one more run
 
 Highway Time Attack offers two jobs without stopping: **1 / Local** takes the next exit; **2 / Express** skips to a further exit for an optional 800-base-point contract premium, multiplied by your combo. Rush deliveries must beat their displayed deadline; passenger and moving contracts need at least 95% care. Switching closes 100 units before the local exit and never resets cargo condition, elapsed job time or the original Local tip budget. Failing the premium condition still allows a standard fare on arrival. Ordinary completed jobs still add 10–25 seconds.
 
@@ -57,7 +71,7 @@ En autopista empiezas con carga o pasajero; cada salida completa el servicio y d
 
 Récords y fantasmas se separan por vehículo, ciudad y modo. Los récords y trayectorias anteriores siguen perteneciendo a Roco; ampliar la flota no los sobrescribe. Los vehículos nuevos usan hasta 300 muestras adaptativas por fantasma para acotar el espacio de la flota completa; las trazas anteriores de Roco conservan su límite de 1.200. La selección se guarda localmente. Los enlaces admiten `?vehicle=bike`, `moto`, `car`, `offroad`, `cyber`, `truck` o `roco`, combinables con `city`.
 
-El modo predeterminado empieza con **90 segundos**. Cada entrega suma **10–25 segundos**, según distancia, rapidez y cuidado. Los pedidos siguen después de la tercera entrega; el turno termina al agotarse el reloj. Pausar o cambiar de pestaña detiene la cuenta atrás. En las ciudades, **F** recoge un pedido y **G** acepta dos: el segundo también se deteriora mientras lo llevas, pero puedes entregar ambos sin volver a Miga.
+El contrarreloj clásico empieza con **90 segundos**. Cada entrega suma **10–25 segundos**, según distancia, rapidez y cuidado; las nuevas Quick runs mantienen siempre sus 90 segundos fijos. En el modo clásico los pedidos siguen después de la tercera entrega; el turno termina al agotarse el reloj. Pausar o cambiar de pestaña detiene la cuenta atrás. En las ciudades, **F** recoge un pedido y **G** acepta dos: el segundo también se deteriora mientras lo llevas, pero puedes entregar ambos sin volver a Miga.
 
 **Siete autopistas cambian de dinámica:** carreteras con curvas, sin borde frontal ni límite longitudinal. Doce tramos reutilizables generan el escenario alrededor del robot mientras avanzas; las salidas aparecen cada 420 unidades. La cámara baja mira hacia delante, **W** sigue la dirección de la autopista, **A/D** cambia de carril y **Shift** activa el turbo. La carga está asegurada y no hay conos, barreras ni peatones cruzando.
 

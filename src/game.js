@@ -1,6 +1,7 @@
 import { LEVELS, EQUIPMENT, PARCELS, BOOST_PADS, actorsAt, hazardBoxes, rampAt } from './levels.js';
-import { highwayX,highwayHeight,highwayStop,highwayFork,highwayYaw,isHighway } from './highway.js';
+import { highwayX,highwayHeight,highwayStop,highwayFork,highwayYaw,isHighway,HIGHWAY_EXIT_SPACING } from './highway.js';
 import {vehicleFor,serviceFor} from './fleet.js';
+import {courseFor,challengeKey,courseGoals,roadSection,SECTION_LENGTH} from './courses.js';
 
 export const DEPOT = { x: -12, z: 8, name: 'Miga · coffee & bread' };
 export const STOPS = [
@@ -13,14 +14,20 @@ export const INTERACTION_RADIUS = 2.8;
 export const WORLD_LIMIT = 31;
 export function depotFor(level) { return LEVELS[level].depot??DEPOT; }
 
-export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehicle = 'roco') {
+export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehicle = 'roco',course=null,mix=0) {
+  if(course!==null) {
+    const preset=courseFor(course);
+    challengeKey(course,mix);
+    level=preset.level;vehicle=preset.vehicle;equipment='balanced';mode='arcade';
+  }
   if (!Number.isInteger(level) || !LEVELS[level]) throw new RangeError('Unknown destination');
   const gear = EQUIPMENT.find((item) => item.id === equipment);
   if (!gear) throw new RangeError('Unknown equipment');
   if(!['route','arcade'].includes(mode)) throw new RangeError('Unknown mode');
   vehicleFor(vehicle);
   const state={
-    level, equipment, mode, vehicle, capacity: gear.capacity,
+    level, equipment, mode, vehicle,course,mix:course?mix:0,capacity: gear.capacity,
+    apexes:0,momentum:0,apexClosed:-1,apexPending:-1,grip:1,cleanChain:0,bestCleanChain:0,
     timeLeft:90,timeEarned:0,deliveryDistance:0,queuedParcel:null,highwayExit:0,
     distance:0,flowTimer:0,flows:0,cleanDeliveries:0,deliveryStreak:0,
     offerExit:0,offerBudget:40,job:'local',jobOrigin:null,contracts:0,perfectJobs:0,missedExits:0,
@@ -34,12 +41,12 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehic
     heading: 0, hitCooldown: 0, hopHeld: false, lastSafe: { ...(LEVELS[level].spawn??SPAWN) },
   };
   if(isHighway(state)) {
-    state.x=highwayX(30,level);
+    state.x=highwayX(30,level,course);
     state.z=30;
-    state.y=highwayHeight(30,level);
+    state.y=highwayHeight(30,level,course);
     state.heading=Math.PI;
     state.stage='delivery';
-    state.deliveryDistance=Math.hypot(highwayStop(0,level).x-state.x,highwayStop(0,level).z-state.z);
+    state.deliveryDistance=Math.hypot(highwayStop(0,level,course).x-state.x,highwayStop(0,level,course).z-state.z);
     state.deliveryBudget=40;
     state.lastSafe={x:state.x,z:state.z};
     state.jobOrigin={x:state.x,z:state.z};
@@ -52,13 +59,14 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehic
     isHighway(state)?{id:'distance',title:'Travel 1.5 km',target:1500,value:0,done:false,reward:600}
       :{id:'care',title:`Complete 2 ${service.plural} at 90%`,target:2,value:0,done:false,reward:600},
   ];
+  if(course)state.missions=courseGoals(mix);
   return state;
 }
 
 export function orderFor(state) {
   const order = LEVELS[state.level].orders[state.mode==='arcade'?state.delivered%STOPS.length:Math.min(state.delivered, STOPS.length - 1)];
   const cargo=serviceFor(state).cargo??{...PARCELS[order.type],type:order.type};
-  return { ...cargo, stop: isHighway(state)?{...STOPS[order.stop],...highwayStop(state.highwayExit,state.level)}:stopForIndex(state.level,order.stop), stopIndex: order.stop };
+  return { ...cargo, stop: isHighway(state)?{...STOPS[order.stop],...highwayStop(state.highwayExit,state.level,state.course)}:stopForIndex(state.level,order.stop), stopIndex: order.stop };
 }
 
 export function stopForIndex(level,index) {
@@ -82,7 +90,7 @@ export function jobOffers(state) {
   if(state.mode!=='arcade'||!isHighway(state))return [];
   const origin=state.jobOrigin??state;
   return ['local','express'].map((id,i)=>{
-    const stop=highwayStop(state.offerExit+i,state.level);
+    const stop=highwayStop(state.offerExit+i,state.level,state.course);
     const distance=Math.hypot(stop.x-origin.x,stop.z-origin.z);
     const service=serviceFor(state);
     const careful=service.id!=='parcel';
@@ -95,7 +103,7 @@ export function jobOffers(state) {
 }
 export function canChooseJob(state) {
   return state.phase==='playing'&&state.mode==='arcade'&&isHighway(state)
-    &&state.z>highwayStop(state.offerExit,state.level).z+100;
+    &&state.z>highwayStop(state.offerExit,state.level,state.course).z+100;
 }
 export function chooseJob(state,id) {
   if(!['local','express'].includes(id))throw new RangeError('Unknown job offer');
@@ -119,7 +127,7 @@ function dispatchHighway(state) {
 }
 export function interactionRadiusFor(state) {return isHighway(state)?8:INTERACTION_RADIUS;}
 export function canInteract(state) {
-  const floor=isHighway(state)?highwayHeight(state.z,state.level):0;
+  const floor=isHighway(state)?highwayHeight(state.z,state.level,state.course):0;
   return state.phase==='playing'&&distanceToTarget(state)<=interactionRadiusFor(state)&&Math.abs(state.y-floor)<=0.6;
 }
 
@@ -141,7 +149,7 @@ export function interact(state, doubleOrder=false) {
   }
   const stop = orderFor(state).stop;
   const tip=Math.max(0,Math.ceil(state.deliveryBudget-state.parcelElapsed))*12;
-  const seconds=state.mode==='arcade'?Math.min(25,Math.max(10,Math.round(8+state.deliveryDistance/4+(tip>0?3:0)+(state.condition>=85?2:0)))):0;
+  const seconds=state.mode==='arcade'&&!state.course?Math.min(25,Math.max(10,Math.round(8+state.deliveryDistance/4+(tip>0?3:0)+(state.condition>=85?2:0)))):0;
   state.timeLeft+=seconds;
   state.timeEarned+=seconds;
   state.deliveryStreak+=1;
@@ -158,6 +166,8 @@ export function interact(state, doubleOrder=false) {
   state.scores.push(Math.round(state.condition));
   state.delivered += 1;
   if(state.condition>=90) state.cleanDeliveries+=1;
+  state.cleanChain=state.condition>=90?state.cleanChain+1:0;
+  state.bestCleanChain=Math.max(state.bestCleanChain,state.cleanChain);
   const bonuses=updateMissions(state);
   if(isHighway(state)) state.highwayExit+=1;
   state.happy = 2.5;
@@ -180,7 +190,9 @@ export function interact(state, doubleOrder=false) {
 
 function updateMissions(state) {
   if(state.mode!=='arcade') return [];
-  const values={deliveries:state.delivered,flow:state.flows,distance:state.distance,pads:state.boosts,care:state.cleanDeliveries};
+  const values={deliveries:state.delivered,flow:state.flows,distance:state.distance,pads:state.boosts,care:state.cleanDeliveries,
+    precision:state.forks+state.apexes,forks:state.forks,chain:state.bestCleanChain,apexes:state.apexes,
+    momentum:state.momentum,contracts:state.contracts,combo:state.peakCombo};
   const bonuses=[];
   for(const mission of state.missions) {
     mission.value=Math.min(mission.target,values[mission.id]);
@@ -206,7 +218,7 @@ export function resetPosition(state) {
   state.z = state.lastSafe.z;
   state.vx = 0;
   state.vz = 0;
-  state.y = isHighway(state)?highwayHeight(state.z,state.level):0;
+  state.y = isHighway(state)?highwayHeight(state.z,state.level,state.course):0;
   state.vy = 0;
   state.boostTimer = 0;
   state.suspension = 0;
@@ -227,7 +239,7 @@ function advance(state, input, dt, obstacles) {
     dt=Math.min(dt,state.timeLeft);
     state.timeLeft=Math.max(0,state.timeLeft-dt);
     if(state.timeLeft<1e-8) {
-      state.elapsed+=dt;
+      state.elapsed=state.course?90:state.elapsed+dt;
       state.timeLeft=0;
       state.phase='finished';
       state.vx=state.vz=0;
@@ -243,13 +255,14 @@ function advance(state, input, dt, obstacles) {
   const vehicle=vehicleFor(state.vehicle),service=serviceFor(state);
   const protection=gear.protection*vehicle.protection;
   state.elapsed += dt;
-  if(isHighway(state)&&state.z<highwayStop(state.highwayExit,state.level).z-90) {
+  if(isHighway(state)&&state.z<highwayStop(state.highwayExit,state.level,state.course).z-90) {
     state.highwayExit+=1;
     state.missedExits+=1;
     state.queuedParcel=null;
     state.condition=100;
     state.parcelElapsed=0;
     state.deliveryStreak=0;
+    state.cleanChain=0;
     dispatchHighway(state);
     event.missedExit=true;
   }
@@ -278,10 +291,23 @@ function advance(state, input, dt, obstacles) {
   const boosting = length > 0 && (state.boostTimer > 0 || (input.boost && state.battery > 1));
   state.boosting = boosting;
   const wet = !express&&state.y < 0.3 && level.puddles.some((p) => Math.hypot(state.x-p.x,state.z-p.z) < p.radius);
-  const speed = (boosting ? (level.turbo + gear.turbo + (state.boostTimer > 0 ? 2 : 0))*vehicle.turbo : baseSpeedFor(state)) * (wet ? 0.78 : 1);
+  const section=state.course?roadSection(state.z,state.course):null;
+  const turning=section?.kind==='sweeper'&&section.progress>.2&&section.progress<.85;
+  let shoulder=false,followingFork=false;
+  if(state.course) {
+    const fork=highwayFork(state.z,state.level,state.course);
+    const stop=highwayStop(Math.max(0,Math.round((-state.z-180)/HIGHWAY_EXIT_SPACING)),state.level,state.course);
+    const slip=stop.side*(14+20*Math.sin(Math.max(0,Math.min(1,(state.z-stop.z+60)/120))*Math.PI));
+    const onFork=fork.progress>0&&fork.progress<1&&Math.abs(state.x-fork.x)<fork.width/2+1;
+    followingFork=onFork;
+    const onExit=Math.abs(state.z-stop.z)<65&&Math.abs(state.x-highwayX(state.z,state.level,state.course)-slip)<6;
+    shoulder=Math.abs(state.x-highwayX(state.z,state.level,state.course))>15&&!onFork&&!onExit;
+  }
+  state.grip=shoulder?.65:turning&&boosting&&!followingFork?.5:1;
+  const speed = (boosting ? (level.turbo + gear.turbo + (state.boostTimer > 0 ? 2 : 0))*vehicle.turbo : baseSpeedFor(state)) * (wet ? 0.78 : shoulder?.65:1);
   const draining = boosting && state.boostTimer === 0;
   state.battery = Math.max(0, Math.min(state.capacity, state.battery + (draining ? -28 : 17) * dt));
-  const blend = 1 - Math.exp(-(wet ? 2.4 : length ? 6.3 : 10)*vehicle.handling * dt);
+  const blend = 1 - Math.exp(-(wet ? 2.4 : length ? 6.3*(turning&&boosting&&!followingFork?.5:1) : 10)*vehicle.handling * dt);
   const dx = length ? input.x / length : 0;
   const dz = length ? input.z / length : 0;
   const oldVX = state.vx, oldVZ = state.vz;
@@ -305,7 +331,7 @@ function advance(state, input, dt, obstacles) {
     state.turn = Math.max(-1, Math.min(1, delta));
     state.heading += delta * (1 - Math.exp(-11*vehicle.handling * dt));
   }
-  const surface=(x,z)=>isHighway(state)?{height:highwayHeight(z,state.level),progress:0,ramp:null}:rampAt(x,z);
+  const surface=(x,z)=>isHighway(state)?{height:highwayHeight(z,state.level,state.course),progress:0,ramp:null}:rampAt(x,z);
   const before = surface(state.x, state.z);
   const grounded = state.y <= before.height + 0.02 && state.vy <= 0;
   if (input.hop && !state.hopHeld && grounded) {
@@ -327,7 +353,7 @@ function advance(state, input, dt, obstacles) {
   }
   if (state.y < support) state.y = support;
   let actorHit = false;
-  const blocked = (x, z) => (isHighway(state)?Math.abs(x-highwayX(z,state.level))>62||z>90:Math.abs(x)>level.limit||Math.abs(z)>level.limit)
+  const blocked = (x, z) => (isHighway(state)?Math.abs(x-highwayX(z,state.level,state.course))>62||z>90:Math.abs(x)>level.limit||Math.abs(z)>level.limit)
     || surface(x,z).height > Math.max(before.height, state.y) + 0.45
     || solids.some((box) => {
       const hit = box.height > state.y + 0.15 && circleHitsBox(x, z, box,vehicle.radius);
@@ -347,36 +373,50 @@ function advance(state, input, dt, obstacles) {
   if(isHighway(state)&&grounded&&!event.hopped) {state.y=after.height;state.vy=0;}
   if(state.mode==='arcade'&&isHighway(state)) {
     const base=baseSpeedFor(state);
-    const fast=velocity>base*1.1&&state.vz<-base*.8&&Math.abs(state.x-highwayX(state.z,state.level))<14&&!hit;
+    const fast=velocity>base*1.1&&state.vz<-base*.8&&Math.abs(state.x-highwayX(state.z,state.level,state.course))<14&&!hit;
     state.flowTimer=fast?state.flowTimer+dt:Math.max(0,state.flowTimer-dt*2);
     if(state.flowTimer>=2.5) {
       state.flowTimer=0;state.flows+=1;
       event.bonuses.push(award(state,100,'SPEED FLOW',true));
     }
-    const yaw=highwayYaw(state.z,state.level);
+    const yaw=highwayYaw(state.z,state.level,state.course);
     const aligned=velocity>base*.85&&(-state.vx*Math.sin(yaw)-state.vz*Math.cos(yaw))/velocity>.985;
-    const curved=Math.abs(highwayYaw(state.z-20,state.level)-highwayYaw(state.z+20,state.level))>.012;
-    state.cornerTimer=aligned&&curved&&grounded&&!event.hopped&&Math.abs(state.x-highwayX(state.z,state.level))<3&&!hit
+    const curved=Math.abs(highwayYaw(state.z-20,state.level,state.course)-highwayYaw(state.z+20,state.level,state.course))>.012;
+    state.cornerTimer=aligned&&curved&&grounded&&!event.hopped&&Math.abs(state.x-highwayX(state.z,state.level,state.course))<3&&!hit
       ?state.cornerTimer+dt:0;
     if(state.cornerTimer>=3) {
       state.cornerTimer=0;state.corners+=1;
       state.battery=Math.min(state.capacity,state.battery+12);
       event.bonuses.push(award(state,150,'CLEAN CORNER',true));
     }
-    const fork=highwayFork(state.z,state.level);
+    const fork=highwayFork(state.z,state.level,state.course);
     if(fork.index!==state.forkIndex) {state.forkIndex=fork.index;state.forkDistance=0;}
     if(state.z<=fork.start&&state.z>=fork.end&&fork.index>state.forkClosed) {
-      const onLine=Math.abs(state.x-fork.x)<5&&state.vz<-base*.7&&!hit&&Math.abs(state.y-after.height)<.3;
+      const onLine=Math.abs(state.x-fork.x)<(state.course?fork.width/2:5)&&state.vz<-base*.7&&!hit&&Math.abs(state.y-after.height)<.3;
       state.forkDistance=onLine?state.forkDistance+Math.max(0,startZ-state.z):0;
       if(state.z<=fork.end+3) {
         state.forkClosed=fork.index;
-        if(state.forkDistance>=85) {
+        if(state.forkDistance>=fork.required) {
           state.forks+=1;state.boostTimer=2.4;
           state.battery=Math.min(state.capacity,state.battery+25);
-          event.bonuses.push(award(state,300,'TURBO FORK',true));
+          event.bonuses.push(award(state,fork.reward,'TURBO FORK',true));
         }
       }
     }
+    if(section?.kind==='sweeper') {
+      const apexZ=section.start-SECTION_LENGTH*.6,centered=Math.abs(state.x-highwayX(state.z,state.level,state.course));
+      if(section.index>state.apexClosed&&Math.abs(state.z-apexZ)<7&&centered<2.8
+        &&grounded&&!event.hopped&&!hit&&!boosting&&state.vz<-base*.4&&velocity>base*.55&&velocity<base*1.18) {
+        state.apexClosed=section.index;state.apexPending=section.index;state.apexes+=1;
+        state.battery=Math.min(state.capacity,state.battery+12);
+        event.bonuses.push(award(state,200,'YELLOW APEX',true));
+      }
+      if(state.z<apexZ-8)state.apexClosed=Math.max(state.apexClosed,section.index);
+      if(state.apexPending===section.index&&section.progress>.82&&boosting&&grounded&&!hit&&centered<5&&state.vz<-base*.4&&velocity>base*.9) {
+        state.apexPending=-1;state.momentum+=1;
+        event.bonuses.push(award(state,300,'FAST EXIT',true));
+      }
+    } else if(section&&state.apexPending<section.index)state.apexPending=-1;
   }
   if (before.ramp && !after.ramp && before.progress > 0.75 && grounded && !event.hopped
     && (before.ramp.axis === 'x' ? state.vx : state.vz) * before.ramp.direction > 3) {
@@ -413,6 +453,7 @@ function advance(state, input, dt, obstacles) {
     state.suspensionV = -2;
     state.combo=1;
     state.deliveryStreak=0;
+    state.cleanChain=0;
     state.comboTimer=0;
     state.points=Math.max(0,state.points-100);
     if (state.stage === 'delivery'&&(!express||service.id!=='parcel')) {
@@ -468,6 +509,12 @@ export function step(state,input,dt,obstacles=[]) {
 export function resultFor(state) {
   const average = state.scores.length ? Math.round(state.scores.reduce((a, b) => a + b, 0) / state.scores.length) : 0;
   const level = LEVELS[state.level];
+  if(state.course) {
+    const goals=state.missions.filter((goal)=>goal.done).length;
+    const medal=state.phase!=='finished'||state.points===0?'none'
+      :goals===3&&state.delivered>=2&&average>=90?'gold':goals>=2?'silver':'bronze';
+    return {average,medal,score:Math.max(0,Math.round(state.points))};
+  }
   if(state.mode==='arcade') {
     const medal=state.phase!=='finished'||state.delivered===0?'none':state.delivered>=6&&average>=85?'gold':state.delivered>=3&&average>=60?'silver':'bronze';
     return {average,medal,score:Math.max(0,Math.round(state.points))};

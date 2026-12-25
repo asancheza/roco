@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { STOPS, depotFor, stopForIndex, newGame, orderFor, targetFor, distanceToTarget, interact, resetPosition, step, resultFor, formatTime, canInteract,jobOffers,canChooseJob,chooseJob } from './game.js';
 import { LEVELS, EQUIPMENT, BOOST_PADS, RAMPS, actorsAt, hazardBoxes } from './levels.js';
-import { emptyProfile, readProfile, writeProfile, recordRun, recordsFor,ghostFor,saveGhost,MEDALS } from './profile.js';
-import {highwayX,highwayYaw,highwayHeight,highwayStop,highwayFork,highwayRoute,HIGHWAY_ROUTES,isHighway} from './highway.js';
+import { emptyProfile, readProfile, writeProfile, recordRun, recordsFor,runRecord,ghostFor,saveGhost,MEDALS } from './profile.js';
+import {highwayX as centerX,highwayYaw as roadYaw,highwayHeight as roadHeight,highwayStop as exitAt,highwayFork as forkAt,highwayRoute,HIGHWAY_ROUTES,isHighway} from './highway.js';
 import {newReplay,captureReplay,replayAt} from './replay.js';
 import {VEHICLES,vehicleFor,serviceFor} from './fleet.js';
 import {COSMETICS,masteryFor,masteryTitle,unlockedCosmetic,equipCosmetic,runAdvice} from './mastery.js';
 import {createDrivingAudio} from './driving-audio.js';
+import {COURSES,courseFor,challengeKey,roadSection,courseCoach,readChallengeLink,challengeURL} from './courses.js';
 
 const $ = (id) => document.getElementById(id);
 let profile = emptyProfile();
@@ -28,12 +29,29 @@ const requestedCity=citySlugs.indexOf(new URLSearchParams(location.search).get('
 if(requestedCity>=0) selectedLevel=requestedCity;
 const requestedVehicle=new URLSearchParams(location.search).get('vehicle');
 if(VEHICLES.some((vehicle)=>vehicle.id===requestedVehicle))profile.vehicle=requestedVehicle;
+let incomingChallenge=null;
+try {
+  incomingChallenge=readChallengeLink(location.search);
+} catch(error) {
+  console.warn('Roco challenge link is invalid:',error);
+  $('challenge-notice').textContent='This challenge link is invalid. Try Quick play or choose a destination instead.';
+  $('challenge-notice').classList.remove('hidden');
+}
+let activeCourse=incomingChallenge?.course??null,activeMix=incomingChallenge?.mix??0,friendTarget=incomingChallenge?.target??null;
+if(incomingChallenge) {
+  const course=courseFor(incomingChallenge.course);
+  $('quick-play').innerHTML='Accept challenge · 90s <span>↗</span>';
+  $('quick-note').textContent=`${course.name} · ${vehicleFor(course.vehicle).name} · goal mix ${activeMix+1}. Same course, ride and equipment.${friendTarget===null?'':` Beat ${friendTarget.toLocaleString('en-US')} points.`}`;
+}
 function freshRun() {
-  const run=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle);
-  const {paint,lights,wheels}=masteryFor(profile,profile.vehicle);
+  const run=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle,activeCourse,activeMix);
+  const {paint,lights,wheels}=masteryFor(profile,run.vehicle);
   return {...run,cosmetics:{paint,lights,wheels}};
 }
 let state = freshRun();
+const highwayX=(z,level)=>centerX(z,level,state.course),highwayYaw=(z,level)=>roadYaw(z,level,state.course);
+const highwayHeight=(z,level)=>roadHeight(z,level,state.course),highwayStop=(index,level)=>exitAt(index,level,state.course);
+const highwayFork=(z,level)=>forkAt(z,level,state.course);
 let world;
 let replay;
 let cityFilter='all';
@@ -106,6 +124,11 @@ function persist() {
   }
 }
 function renderGarage() {
+  const mix=profile.quickRuns%3;
+  $('course-list').innerHTML=COURSES.map((course)=>{
+    const record=profile.challenges[challengeKey(course.id,mix)];
+    return `<button class="course-card" data-course="${course.id}"><strong>${course.name} ↗</strong><span>${vehicleFor(course.vehicle).name} · goal mix ${mix+1}</span><small>${course.description}</small><span>${record?`Best: ${record.score.toLocaleString('en-US')} points`:'90s · fixed equipment · your first record'}</span></button>`;
+  }).join('');
   const service=serviceFor({vehicle:profile.vehicle});
   $('level-list').innerHTML=LEVELS.map((level,i)=>{
     const record=recordsFor(profile,selectedMode,profile.vehicle)[i];
@@ -151,6 +174,7 @@ function openGarage() {
   if(state.phase==='playing') return;
   keys.clear();
   jumpRequested=false;
+  activeCourse=null;friendTarget=null;
   state=freshRun();
   state.phase='menu';
   $('garage').classList.remove('hidden');
@@ -160,7 +184,7 @@ function openGarage() {
   $('pause').classList.add('hidden');
   $('intro').classList.add('hidden');
   $('intro-footer').classList.add('hidden');
-  document.body.classList.remove('playing','boosting');
+  document.body.classList.remove('playing','boosting','quick-run');
   cameraReady=false;
   renderGarage();
   $('close-garage').focus();
@@ -174,8 +198,8 @@ function closeGarage() {
 }
 function start() {
   state = freshRun();
-  replay=isHighway(state)&&selectedMode==='arcade'?newReplay(state):null;
-  world.configure(selectedLevel,selectedMode);
+  replay=isHighway(state)&&state.mode==='arcade'?newReplay(state):null;
+  world.configure(state.level,state.mode);
   state.phase = 'playing';
   keys.clear();
   jumpRequested = false;
@@ -192,16 +216,37 @@ function start() {
   celebrationUntil=0;
   document.body.classList.add('playing');
   document.body.classList.toggle('highway-run',isHighway(state));
+  document.body.classList.toggle('quick-run',Boolean(state.course));
+  $('share-url').classList.add('hidden');$('share-status').textContent='';
   cameraYaw = 0.58;
   cameraReady = false;
-  toast(`${LEVELS[state.level].name}: ${LEVELS[state.level].subtitle}`);
+  toast(state.course?'90 seconds. No extra time. Your first goal: get rolling!':`${LEVELS[state.level].name}: ${LEVELS[state.level].subtitle}`);
   $('city-name').textContent=LEVELS[state.level].city;
   $('city-time').textContent=LEVELS[state.level].time;
-  $('level-number').textContent=`DESTINATION ${String(state.level+1).padStart(2,'0')} / ${LEVELS.length}`;
-  $('level-name').textContent=LEVELS[state.level].name;
+  $('level-number').textContent=state.course?`QUICK RUN · 90s · MIX ${state.mix+1}`:`DESTINATION ${String(state.level+1).padStart(2,'0')} / ${LEVELS.length}`;
+  $('level-name').textContent=state.course?courseFor(state.course).name:LEVELS[state.level].name;
   $('equipment-name').textContent=`${vehicleFor(state.vehicle).name} · ${EQUIPMENT.find((gear)=>gear.id===state.equipment).name}`;
   updateUI();
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+function startCourse(course,mix=profile.quickRuns%3,target=null) {
+  activeCourse=course;activeMix=mix;friendTarget=target;
+  start();
+}
+function quickPlay() {
+  startCourse(incomingChallenge?.course??COURSES[0].id,incomingChallenge?.mix??profile.quickRuns%3,incomingChallenge?.target??null);
+}
+async function shareRun() {
+  const url=challengeURL(location.href,state.course,state.mix,resultFor(state).score);
+  $('share-url').value=url;$('share-url').classList.remove('hidden');
+  try {
+    await navigator.clipboard.writeText(url);
+    $('share-status').textContent='Link copied. Your friend gets the same course, ride, goals and 90-second limit.';
+  } catch(error) {
+    console.warn('Roco could not copy the challenge link:',error);
+    $('share-status').textContent='Copy the link below to challenge a friend. Automatic clipboard access is unavailable.';
+    $('share-url').focus();$('share-url').select();
+  }
 }
 function pause() {
   if (!['playing', 'paused'].includes(state.phase)) return;
@@ -243,7 +288,7 @@ function finishTurn() {
     const result = resultFor(state);
     const arcade=state.mode==='arcade';
     const service=serviceFor(state);
-    const previous=recordsFor(profile,state.mode,state.vehicle)[state.level];
+    const previous=runRecord(profile,state);
     const oldMastery=masteryFor(profile,state.vehicle);
     profile=recordRun(profile,state);
     const mastery=masteryFor(profile,state.vehicle);
@@ -256,7 +301,8 @@ function finishTurn() {
     $('final-condition').textContent = `${result.average}%`;
     $('final-score').textContent = result.score.toLocaleString('en-US');
     $('final-deliveries').textContent=state.delivered;
-    $('final-time-earned').textContent=`+${state.timeEarned}s`;
+    $('final-time-earned').textContent=state.course?`${state.missions.filter((goal)=>goal.done).length} / 3`:`+${state.timeEarned}s`;
+    $('final-time-earned').previousElementSibling.textContent=state.course?'GOALS':'TIME EARNED';
     $('arcade-result').classList.toggle('hidden',!arcade);
     $('finish-title').innerHTML=arcade?'Time up!<br /><em>One more run?</em>':'Great work,<br /><em>little one.</em>';
     $('medal-stamp').className=`finish-stamp ${result.medal}`;
@@ -264,14 +310,18 @@ function finishTurn() {
     $('unlock-message').textContent=arcade?`${state.delivered} ${state.delivered===1?service.unit:service.plural} · ${state.timeEarned} bonus seconds earned.${state.delivered<3?' Complete 3 jobs in one shift to unlock garage upgrades.':''}`:state.level<LEVELS.length-1
       ? `${LEVELS[state.level+1].name} is waiting. ${state.level===0?'Sport motor and XL battery are now available in the garage.':state.level===1?'Pro suspension is now available in the garage.':'Keep the streak going!'}`
       : 'From Gran Vía to the northern lights. The whole world knows Roco!';
+    if(state.course)$('unlock-message').textContent=`${courseFor(state.course).name} · goal mix ${state.mix+1} · 90s fixed. Gold: all 3 goals, 2 jobs and 90% care.`;
     $('record-message').textContent=!previous||result.score>previous.score?`New record with ${vehicleFor(state.vehicle).name}!`:`Your record: ${previous.score.toLocaleString('en-US')} points${arcade?' · '+previous.delivered+' '+(previous.delivered===1?service.unit:service.plural):' · best time '+formatTime(recordsFor(profile,state.mode,state.vehicle)[state.level].time)}`;
     $('run-advice').textContent=`${previous&&result.score<=previous.score?`${(previous.score-result.score+1).toLocaleString('en-US')} points from a new best. `:''}${runAdvice(state)}`;
+    if(state.course&&friendTarget!==null)$('run-advice').textContent=`${result.score>friendTarget?'Friend beaten!':`${(friendTarget-result.score+1).toLocaleString('en-US')} more points to beat your friend.`} ${runAdvice(state)}`;
     $('mastery-result').textContent=unlocks.length?`Unlocked: ${unlocks.map((item)=>item.name).join(' · ')}. Equip in the garage!`
       :`${masteryTitle(mastery)} · ${mastery.deliveries} lifetime jobs with ${vehicleFor(state.vehicle).name}.`;
     $('again').className='primary-button';
     $('next-level').className='secondary-button';
     $('save-notice').textContent=storageError||'Your record and medal have been saved in this browser.';
-    $('next-level').classList.toggle('hidden',state.level===LEVELS.length-1);
+    $('next-level').classList.toggle('hidden',Boolean(state.course)||state.level===LEVELS.length-1);
+    $('new-mix').classList.toggle('hidden',!state.course);
+    $('share-run').classList.toggle('hidden',!state.course);
     $('finish').classList.remove('hidden');
     $('again').focus();
     $('interaction').classList.add('hidden');
@@ -292,7 +342,7 @@ function updateUI() {
   const arcade=state.mode==='arcade',express=isHighway(state);
   ui.timer.textContent = formatTime(arcade?Math.ceil(state.timeLeft):state.elapsed);
   ui.timer.classList.toggle('urgent',arcade&&state.timeLeft<=15);
-  $('timer-label').textContent=arcade?'TIME LEFT':'YOUR TIME';
+  $('timer-label').textContent=state.course?'90s FIXED':arcade?'TIME LEFT':'YOUR TIME';
   $('delivery-total').classList.toggle('hidden',arcade);
   ui['task-label'].textContent = express?'NEXT EXIT':pickup ? service.pickup.toUpperCase() : `${service.unit.toUpperCase()} ${state.delivered + 1}${arcade?state.queuedParcel?' · DOUBLE':'':' OF 3'}`;
   ui['task-title'].textContent = pickup ? service.pickup : stop.name;
@@ -309,12 +359,12 @@ function updateUI() {
   $('turbo-label').textContent=state.boostTimer>0?`SUPER ${state.boostTimer.toFixed(1)}s`:'TURBO';
   document.body.classList.toggle('boosting',state.boosting&&state.phase==='playing');
   $('arcade-points').textContent=state.points.toLocaleString('en-US');
-  const best=recordsFor(profile,state.mode,state.vehicle)[state.level]?.score;
-  const hasBest=best!==undefined;
+  const best=runRecord(profile,state)?.score;
+  const hasBest=friendTarget!==null||best!==undefined;
   const current=arcade?state.points:resultFor(state).score;
-  const target=best??([500,1000,2500,5000,10000].find((goal)=>goal>current)??(Math.floor(current/5000)+1)*5000);
-  $('record-chase').textContent=hasBest&&current>best?`PERSONAL BEST +${(current-best).toLocaleString('en-US')}`
-    :`${Math.max(0,target-current+(hasBest?1:0)).toLocaleString('en-US')} TO ${hasBest?'YOUR BEST':'NEXT MILESTONE'}${arcade?'':' · PROJECTED'}`;
+  const target=friendTarget??best??([500,1000,2500,5000,10000].find((goal)=>goal>current)??(Math.floor(current/5000)+1)*5000);
+  $('record-chase').textContent=hasBest&&current>target?`${friendTarget!==null?'FRIEND BEATEN':'PERSONAL BEST'} +${(current-target).toLocaleString('en-US')}`
+    :`${Math.max(0,target-current+(hasBest?1:0)).toLocaleString('en-US')} TO ${friendTarget!==null?'YOUR FRIEND':hasBest?'YOUR BEST':'NEXT MILESTONE'}${arcade?'':' · PROJECTED'}`;
   const offers=jobOffers(state),choosing=canChooseJob(state);
   $('job-board').classList.toggle('hidden',!offers.length||state.phase==='finished');
   if(offers.length) {
@@ -329,6 +379,7 @@ function updateUI() {
     }
     const offer=offers[state.job==='express'?1:0];
     $('contract-status').textContent=state.job==='express'?offer.care?`VIP CONTRACT · KEEP ${offer.care}% CARE`:`RUSH · ${Math.max(0,Math.ceil(offer.budget-state.parcelElapsed))}s · 800 × COMBO`:'LOCAL JOB · SWITCH TO EXPRESS BEFORE THE EXIT';
+    if(state.course&&state.job==='local')$('contract-status').textContent=courseCoach(state);
   }
   $('combo-pill').textContent=`×${state.combo}`;
   $('combo-fill').style.width=`${state.comboTimer*10}%`;
@@ -340,7 +391,12 @@ function updateUI() {
   $('flow-status').textContent=express?`SPEED FLOW · ${state.flows} · STREAK ${state.deliveryStreak}`:'SHIFT GOALS';
   $('flow-fill').style.width=`${express?state.flowTimer/2.5*100:0}%`;
   const fork=express?highwayFork(state.z,state.level):null;
-  $('driving-line').textContent=express?fork.progress>0&&fork.progress<1?`CYAN FORK · ${Math.min(100,Math.round(state.forkDistance/85*100))}% LINE`:`${state.corners} clean corners · ${state.forks} turbo forks`:'Clean turns protect your cargo and combo';
+  $('driving-line').textContent=express?fork.progress>0&&fork.progress<1?`${fork.grade} FORK · ${Math.min(100,Math.round(state.forkDistance/fork.required*100))}% LINE`:`${state.corners} clean corners · ${state.forks} turbo forks`:'Clean turns protect your cargo and combo';
+  if(state.course) {
+    const section=roadSection(state.z,state.course);
+    $('flow-status').textContent=`${section.kind.toUpperCase()} · ${state.missions.filter((goal)=>goal.done).length}/3 GOALS`;
+    if(section.kind==='sweeper')$('driving-line').textContent=state.grip<1?'LIFT TURBO · KEEP YOUR GRIP':`YELLOW APEX · ${state.apexes} nailed · ${state.momentum} fast exits`;
+  }
   document.body.style.setProperty('--flow-level',String(Math.min(1,Math.hypot(state.vx,state.vz)/35)));
   for(const [i,mission] of state.missions.entries()) {
     const item=$(`goal-${i}`);
@@ -372,10 +428,10 @@ function drawMap() {
     map.strokeStyle='#83dfed';map.lineWidth=4;
     const firstFork=highwayFork(state.z,state.level);
     if(state.mode==='arcade')for(let index=firstFork.index;index<=firstFork.index+1;index++) {
-      const start=highwayStop(index,state.level).z+160;
+      const sample=highwayFork(highwayStop(index,state.level).z+80,state.level),start=sample.start;
       map.beginPath();
       for(let i=0;i<=24;i++) {
-        const z=start-i*5,[x,y]=toMap(highwayFork(z,state.level).x,z);
+        const z=start-i*sample.length/24,[x,y]=toMap(highwayFork(z,state.level).x,z);
         if(i===0)map.moveTo(x,y);else map.lineTo(x,y);
       }
       map.stroke();
@@ -522,7 +578,7 @@ function frame(timestamp) {
     for(const bonus of event.bonuses) {
       showBonus(bonus);
       if(bonus.label==='TURBO FORK') {beep('boost');world.celebrate(state.x,state.z,state.y);}
-      else if(bonus.label==='SPEED FLOW'||bonus.label==='CLEAN CORNER')beep('flow');
+      else if(['SPEED FLOW','CLEAN CORNER','YELLOW APEX','FAST EXIT'].includes(bonus.label))beep('flow');
     }
     if(replay)captureReplay(replay,state);
     if(event.missedExit) toast('Missed exit. Keep going to the next one!');
@@ -533,7 +589,7 @@ function frame(timestamp) {
   const animationTime=['intro','menu'].includes(state.phase)?time:state.elapsed;
   const screen = world.animate(animationTime, state.phase === 'paused' ? 0 : dt, state, targetFor(state));
   const ghostActive=isHighway(state)&&state.mode==='arcade'&&['playing','paused'].includes(state.phase);
-  const trace=ghostFor(profile,state.level,state.vehicle);
+  const trace=ghostFor(profile,state.level,state.vehicle,state.course,state.mix);
   const ghost=ghostActive?replayAt(trace,state.elapsed):null;
   world.showGhost(ghost,state.vehicle);
   $('ghost-status').classList.toggle('hidden',!ghostActive);
@@ -557,6 +613,16 @@ function frame(timestamp) {
 }
 
 $('start').addEventListener('click', openGarage);
+$('quick-play').addEventListener('click',quickPlay);
+$('course-list').addEventListener('click',(event)=>{
+  const button=event.target.closest('[data-course]');
+  if(button)startCourse(button.dataset.course);
+});
+$('new-mix').addEventListener('click',()=>{
+  const next=(COURSES.findIndex((course)=>course.id===state.course)+1)%COURSES.length;
+  startCourse(COURSES[next].id,(state.mix+1)%3);
+});
+$('share-run').addEventListener('click',shareRun);
 $('start-run').addEventListener('click', start);
 $('close-garage').addEventListener('click', closeGarage);
 $('pause-garage').addEventListener('click', openGarage);
@@ -677,12 +743,13 @@ canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault();
 
 try {
   world = createWorld(canvas);
-  world.configure(selectedLevel,selectedMode);
-  $('city-name').textContent=LEVELS[selectedLevel].city;
-  $('city-time').textContent=LEVELS[selectedLevel].time;
+  world.configure(state.level,state.mode);
+  $('city-name').textContent=LEVELS[state.level].city;
+  $('city-time').textContent=LEVELS[state.level].time;
   window.addEventListener('resize', resize);
   resize();
   $('loading').classList.add('hidden');
+  if(new URLSearchParams(location.search).get('quick')==='1'&&!new URLSearchParams(location.search).has('challenge'))quickPlay();
   requestAnimationFrame(frame);
   if (import.meta.env.DEV) {
     window.__roco = {

@@ -1,7 +1,7 @@
 function point(state) {
   return [state.elapsed,state.x,state.y,state.z,state.heading].map((n)=>Math.round(n*1000)/1000);
 }
-export function newReplay(state) {return {interval:0.25,limit:state.vehicle&&state.vehicle!=='roco'?300:1200,samples:[point(state)]};}
+export function newReplay(state) {return {interval:0.25,limit:state.course||state.vehicle&&state.vehicle!=='roco'?300:1200,samples:[point(state)]};}
 export function captureReplay(replay,state) {
   if(state.elapsed-replay.samples.at(-1)[0]<replay.interval) return;
   replay.samples.push(point(state));
