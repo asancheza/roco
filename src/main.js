@@ -41,10 +41,15 @@ try {
   $('challenge-notice').classList.remove('hidden');
 }
 let activeCourse=incomingChallenge?.course??null,activeMix=incomingChallenge?.mix??0,friendTarget=incomingChallenge?.target??null;
+const linkedSelection=!incomingChallenge&&new URLSearchParams(location.search).get('quick')!=='1'
+  &&(requestedCity>=0||VEHICLES.some((vehicle)=>vehicle.id===requestedVehicle));
 if(incomingChallenge) {
   const course=courseFor(incomingChallenge.course);
   $('quick-play').innerHTML=`Accept challenge · ${courseDuration(course.id)}s <span>↗</span>`;
   $('quick-note').textContent=`${course.name} · ${vehicleFor(course.vehicle).name} · goal mix ${activeMix+1}. Same course, ride and equipment.${friendTarget===null?'':` Beat ${friendTarget.toLocaleString('en-US')} points.`}`;
+} else if(linkedSelection) {
+  $('quick-play').innerHTML=`Drive this ${requestedCity>=0?'destination':'vehicle'} <span>↗</span>`;
+  $('quick-note').textContent=`${LEVELS[selectedLevel].name} · ${vehicleFor(profile.vehicle).name}. Open the garage to start your selected ride or change its setup.`;
 }
 function freshRun() {
   const run=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle,activeCourse,activeMix);
@@ -220,7 +225,7 @@ function start() {
   $('pause-panel').classList.add('hidden');
   $('garage').classList.add('hidden');
   $('hud').classList.remove('hidden');
-  $('turn-goals').open=viewportWidth>600&&!advancedCourse(state.course);
+  $('turn-goals').open=viewportWidth>600&&!matchMedia('(pointer:coarse)').matches&&!advancedCourse(state.course);
   $('pause').classList.remove('hidden');
   $('pause').setAttribute('aria-label','Pause game');
   document.body.classList.remove('perfect-service');
@@ -249,7 +254,13 @@ function startCourse(course,mix=profile.quickRuns%3,target=null) {
   start();
 }
 function quickPlay() {
+  if(linkedSelection){openGarage();return;}
   startCourse(incomingChallenge?.course??QUICK_COURSES[0].id,incomingChallenge?.mix??profile.quickRuns%3,incomingChallenge?.target??null);
+}
+function recover() {
+  if(state.phase!=='playing')return;
+  resetPosition(state);
+  toast('Back on the road. Keep going!');
 }
 async function shareRun() {
   const url=challengeURL(location.href,state.course,state.mix,resultFor(state).score);
@@ -604,7 +615,7 @@ function resize() {
 }
 function moveCamera(dt, time) {
   const intro = state.phase === 'intro' || state.phase === 'menu';
-  const narrow = viewportWidth < 600;
+  const narrow = viewportWidth < 600 || viewportHeight > viewportWidth;
   if(isHighway(state)) {
     const plan=advancedCourse(state.course)?highwayCamera(state,narrow,reducedMotion):null;
     cameraYaw=plan?.yaw??highwayYaw(state.z,state.level);
@@ -648,7 +659,8 @@ function frame(timestamp) {
     }
     const horizontal = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
     const reverse=keys.has('KeyS')||keys.has('ArrowDown');
-    const brake=advancedCourse(state.course)&&(keys.has('KeyB')||reverse&&Math.hypot(state.vx,state.vz)>1);
+    const forwardSpeed=-state.vx*Math.sin(cameraYaw)-state.vz*Math.cos(cameraYaw);
+    const brake=advancedCourse(state.course)&&(keys.has('KeyB')||reverse&&forwardSpeed>1);
     const vertical = Number(reverse&&!brake) - Number(keys.has('KeyW') || keys.has('ArrowUp'));
     const input = state.autoDriving?autodriveInput(state):{
       x: horizontal * Math.cos(cameraYaw) + vertical * Math.sin(cameraYaw),
@@ -772,6 +784,7 @@ $('restart').addEventListener('click', start);
 $('resume').addEventListener('click', pause);
 $('pause').addEventListener('click', pause);
 $('touch-interact').addEventListener('click',()=>action());
+$('touch-recover').addEventListener('click',recover);
 $('double-order').addEventListener('click',()=>action(true));
 $('job-0').addEventListener('click',()=>acceptJob('local'));
 $('job-1').addEventListener('click',()=>acceptJob('express'));
@@ -822,7 +835,7 @@ window.addEventListener('keydown', (event) => {
   if(event.code==='Digit1'||event.code==='Digit2')acceptJob(event.code==='Digit1'?'local':'express');
   if (event.code === 'KeyF') action();
   if (event.code === 'KeyG'&&state.stage==='pickup'&&serviceFor(state).id==='parcel') action(true);
-  if (event.code === 'KeyR') { resetPosition(state); toast('Back on the road. Keep going!'); }
+  if (event.code === 'KeyR') recover();
 });
 window.addEventListener('keyup', (event) => { keys.delete(event.code); });
 window.addEventListener('blur', () => { keys.clear(); if (state.phase === 'playing') pause(); });
@@ -867,6 +880,10 @@ try {
       snapshot: () => structuredClone(state),
       obstacles: () => structuredClone(world.obstacles),
       renderer: () => ({ calls: world.renderer.info.render.calls, triangles: world.renderer.info.render.triangles }),
+      playerScreen: () => {
+        const point=new THREE.Vector3(state.x,state.y+1,state.z).project(world.camera);
+        return {x:(point.x*.5+.5)*viewportWidth,y:(-point.y*.5+.5)*viewportHeight};
+      },
       profile: () => structuredClone(profile),
     };
   }

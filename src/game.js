@@ -220,11 +220,16 @@ function award(state,amount,label,grow=false) {
   return {points,label,combo};
 }
 export function resetPosition(state) {
-  state.x = state.lastSafe.x;
-  state.z = state.lastSafe.z;
+  const express=isHighway(state);
+  state.z = express?state.z:state.lastSafe.z;
+  state.x = express?highwayX(state.z,state.level,state.course):state.lastSafe.x;
+  if(express) {
+    state.heading=Math.PI+highwayYaw(state.z,state.level,state.course);
+    state.lastSafe={x:state.x,z:state.z};
+  }
   state.vx = 0;
   state.vz = 0;
-  state.y = isHighway(state)?highwayHeight(state.z,state.level,state.course):0;
+  state.y = express?highwayHeight(state.z,state.level,state.course):0;
   state.vy = 0;
   state.boostTimer = 0;
   state.suspension = 0;

@@ -242,7 +242,7 @@ test('world highways keep the robot on elevated curves and support three direct 
     assert.equal(state.phase,'finished');
     state.lastSafe={x:highwayX(-300,level),z:-300};
     resetPosition(state);
-    assert.equal(state.y,highwayHeight(-300,level));
+    assert.equal(state.y,highwayHeight(state.z,level));
   }
 });
 

@@ -80,8 +80,8 @@ export function highwayCamera(state,narrow=false,reduced=false) {
   const lookZ=state.z-40-Math.min(35,speed*.7);
   const guide=highwayGuidance(state);
   const blend=guide.kind==='exit'?junction*.22:0;
-  return {yaw,back,height,anticipation,lookZ,
-    lookX:highwayX(lookZ,state.level,state.course)*.6+state.x*.4+(guide.x-state.x)*blend,
+  const lookX=highwayX(lookZ,state.level,state.course)*.6+state.x*.4+(guide.x-state.x)*blend;
+  return {yaw:narrow?Math.atan2(state.x-lookX,state.z-lookZ):yaw,back,height,anticipation,lookZ,lookX,
     fov:60+anticipation*3+(!reduced&&state.boosting?4:0)};
 }
 export function isHighway(state) {

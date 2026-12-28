@@ -4,7 +4,7 @@
 
 Arcade 3D de transporte con ocho vehículos originales: Roco, bici cargo, moto express, coche taxi, 4x4, Cyber pickup angular, camión de mudanzas y AI taxi autónomo. Doce destinos, siete autopistas continuas, contrarreloj, pedidos dobles, mejoras y combos. Interfaz de grafito inspirada en Linear y mundos de colores. Incluye una portada y el juego en `play/`. Three.js y Vite; sin modelos externos, fuentes remotas, cuentas ni servicios de backend. Open source con licencia MIT.
 
-The website and in-game UI are in English, including menus, controls, accessibility labels, shift results and error messages. Local place names keep their original spelling. Existing saved progress, records and ghosts are preserved.
+The website and in-game UI are in English, including menus, controls, accessibility labels, shift results and error messages. Local place names keep their original spelling. Existing saved progress, records and ghosts are preserved. Destination and vehicle links offer a primary garage action that retains that selection; they do not silently start Tokyo's fixed Quick course. Touch controls are available on tablets and landscape phones as well as narrow screens.
 
 ## Quick runs: one click, 90 seconds
 
@@ -45,6 +45,8 @@ Surprise boxes on the main road equip **one item**. An occupied slot skips new b
 Three-lane coin rows award 25 base points and two battery each. Moving, swaying drones can cause soft contact, a lost combo and a 100-point penalty; shielded or stunned contact does not. The three goal mixes combine coins, pulsed drones and two deliveries. Boxes and drone paths are deterministic for the shared course and mix, not remote randomness. One-time pickups and hit rewards cannot be farmed by reversing. Active objects, projectile lifetimes and retired identifiers stay bounded; pause freezes item timers, drones and discs. Models, effects and sounds are original and procedural, with no external assets or services.
 
 `npm run smoke:power` uses real driving to equip and activate all four items, pulse two drones, complete two service exits and all goals, then wait for the actual 90-second finish. It verifies isolated records/ghosts, legacy save preservation, sharing and reload; checks desktop/tablet/phone HUD clearance; and uses real phone touch input to collect and activate a shield. `ROCO_SCREENSHOTS` saves evidence and `ROCO_ASSETS=public/images` refreshes the Power Ride hero.
+
+`npm run smoke:controls` checks brake-to-reverse and road recovery with real keys, destination/vehicle link selection and legacy challenge precedence. It also drives with actual touch input on small phones, landscape phones and tablets, activates a shield, recovers to the road and verifies that HUD panels do not overlap the controls, each other or the projected player. The narrow-screen course camera keeps the vehicle in view while looking ahead into bends.
 
 ## Classic modes: one more run
 
@@ -116,7 +118,7 @@ Cada turno contrarreloj tiene tres objetivos con recompensas únicas: en autopis
 - Espacio: saltar obstáculos bajos.
 - F o botón táctil F: recoger/entregar cerca del marcador.
 - Arrastrar el fondo o Q/E: girar la cámara.
-- R: detenerse y volver a la última posición segura.
+- R o botón táctil R: volver al centro de la autopista sin avanzar ni saltar salidas; en ciudad, detenerse y volver a la última posición segura.
 - Escape o botón de pausa: pausar/reanudar.
 
 En **Ruta libre**, recoge cada pedido en Miga y sigue el marcador hasta su destino. El turno tiene tres entregas y no hay cuenta atrás. Ganas puntos por entregas, propinas por rapidez, derrapes limpios, rampas y pasar cerca de vecinos sin chocar. Los combos llegan hasta ×5, caducan tras diez segundos sin puntuar y se pierden al chocar.

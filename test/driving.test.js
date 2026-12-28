@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,step,interact,orderFor,baseSpeedFor,chooseJob} from '../src/game.js';
+import {newGame,step,interact,orderFor,baseSpeedFor,chooseJob,resetPosition} from '../src/game.js';
 import {QUICK_COURSES,LONG_COURSE,courseDuration,courseDistrict,challengeURL,readChallengeLink} from '../src/courses.js';
 import {HIGHWAY_ROUTES,highwayX,highwayHeight,highwayYaw,highwayFork,highwayCamera,highwayGuidance} from '../src/highway.js';
 import {replayTimeAtZ,newReplay,captureReplay} from '../src/replay.js';
@@ -62,6 +62,22 @@ test('camera anticipates junctions and guidance prioritizes the green exit over 
   assert.ok(Number.isFinite(highwayCamera(run).lookX));
   run.boosting=true;
   assert.ok(highwayCamera(run,false,true).fov<highwayCamera(run).fov);
+});
+test('highway recovery returns to the current road without skipping distance, jobs or pickups',()=>{
+  for(const course of [null,'night-flow-v1','night-flow-v2','power-ride-v1',LONG_COURSE]) {
+    const run=course?playing(course):{...newGame(8,'balanced','arcade'),phase:'playing'};
+    place(run,-95,20);
+    run.x+=45;run.y+=4;run.vy=3;run.boostTimer=2;
+    run.lastSafe={x:run.x,z:run.z};
+    const before=structuredClone(run);
+    resetPosition(run);
+    assert.equal(run.x,highwayX(before.z,run.level,course));
+    assert.equal(run.z,before.z);
+    assert.equal(run.y,highwayHeight(run.z,run.level,course));
+    assert.equal(run.heading,Math.PI+highwayYaw(run.z,run.level,course));
+    assert.equal(run.vx,0);assert.equal(run.vz,0);assert.equal(run.vy,0);assert.equal(run.boostTimer,0);
+    for(const key of ['elapsed','distance','points','highwayExit','delivered','powers'])assert.deepEqual(run[key],before[key]);
+  }
 });
 test('section splits only record first forward crossings, preserve partials and compare ghost time at equal distance',()=>{
   const run=playing();place(run,-269,20);
