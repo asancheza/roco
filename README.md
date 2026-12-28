@@ -1,8 +1,8 @@
 # Roco — World Tour / Fleet Edition
 
-[Jugar en el navegador](https://alejandrosanchezacosta.com/roco/) · [Miami Express](https://alejandrosanchezacosta.com/roco/play/?city=miami) · [Código fuente](https://github.com/asancheza/roco)
+[Play in your browser](https://alejandrosanchezacosta.com/roco/) · [Miami Express](https://alejandrosanchezacosta.com/roco/play/?city=miami) · [Source code](https://github.com/asancheza/roco)
 
-Arcade 3D de transporte con ocho vehículos originales: Roco, bici cargo, moto express, coche taxi, 4x4, Cyber pickup angular, camión de mudanzas y AI taxi autónomo. Doce destinos, siete autopistas continuas, contrarreloj, pedidos dobles, mejoras y combos. Interfaz de grafito inspirada en Linear y mundos de colores. Incluye una portada y el juego en `play/`. Three.js y Vite; sin modelos externos, fuentes remotas, cuentas ni servicios de backend. Open source con licencia MIT.
+A 3D arcade transport game with eight original vehicles: Roco, a cargo bike, an express motorbike, a taxi car, a 4x4, an angular Cyber pickup, a moving truck and a self-driving AI taxi. Twelve destinations, seven continuous highways, time attack, double orders, upgrades and combos. A Linear-inspired graphite interface and colorful worlds. Includes a landing page and the game in `play/`. Three.js and Vite; no external models, remote fonts, accounts or backend services. Open source under the MIT license.
 
 The website and in-game UI are in English, including menus, controls, accessibility labels, shift results and error messages. Local place names keep their original spelling. Existing saved progress, records and ghosts are preserved. Destination and vehicle links offer a primary garage action that retains that selection; they do not silently start Tokyo's fixed Quick course. Touch controls are available on tablets and landscape phones as well as narrow screens.
 
@@ -74,79 +74,79 @@ The HUD shows points remaining to the vehicle's personal best (or score mileston
 
 `npm run smoke:loop` drives an Express contract and a turbo fork with real keyboard input, completes three services, waits for actual timeout and verifies mastery rewards, instant retry and saved cosmetics. It also measures the driving audio signal on play, pause and mute, then checks mobile job buttons and touch driving. Requires the development server and Chromium, like the other smoke scripts.
 
-## Ejecutar
+## Running
 
-Requiere Node.js 20.19+ o 22.12+.
+Requires Node.js 20.19+ or 22.12+.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Abre la dirección local que indique Vite para la portada; `/play/` abre el juego. `npm run build` genera ambas páginas en `dist/`; `npm run preview` permite probarlas. Las rutas relativas funcionan también al desplegar en un subdirectorio de GitHub Pages.
+Open the local address shown by Vite for the landing page; `/play/` opens the game. `npm run build` generates both pages in `dist/`; `npm run preview` lets you try them out. Relative paths also work when deploying to a GitHub Pages subdirectory.
 
-`npm test` comprueba físicas, colisiones, salidas libres, pedidos, turbos, rampas, combos, objetivos, elevación, fantasmas y migración de partidas. Con el servidor de desarrollo abierto, `npx playwright install chromium` y `npm run smoke` recorren las seis rutas urbanas con teclado en Chromium y comprueban portada, controles móviles y récords tras recargar. `ROCO_URL` cambia la URL base y `ROCO_SCREENSHOTS` permite guardar capturas.
+`npm test` checks physics, collisions, unobstructed exits, orders, turbos, ramps, combos, goals, elevation, ghosts and save migration. With the development server running, `npx playwright install chromium` and `npm run smoke` drive all six city routes with keyboard input in Chromium and check the landing page, mobile controls and records after reloading. `ROCO_URL` changes the base URL and `ROCO_SCREENSHOTS` lets you save screenshots.
 
-`npm run smoke:arcade` recorre la autopista con teclado, entrega en un desvío sin pulsar F, continúa más allá del mapa original, espera al fin de la cuenta atrás y comprueba los récords al recargar, los pedidos dobles en móvil y el modo de ruta libre.
+`npm run smoke:arcade` drives the highway with keyboard input, delivers at an exit without pressing F, continues beyond the original map, waits for the countdown to finish and checks records after reloading, double orders on mobile and Free ride mode.
 
-`npm run smoke:world` conduce por las seis nuevas autopistas, comprueba la primera entrega automática, los objetivos y el modo libre con elevación. También valida los enlaces, las imágenes de la portada y la migración de un perfil publicado de seis ciudades.
+`npm run smoke:world` drives all six new highways and checks the first automatic delivery, goals and Free ride mode with elevation. It also validates links, landing-page images and migration of a profile from the published six-city version.
 
-`npm run smoke:fleet` conduce los siete vehículos con teclado, completa sus servicios automáticos, espera el fin de un turno de mudanzas y comprueba su fantasma y récord tras recargar. También completa tres viajes de taxi en Noruega, recoge pasajeros y muebles en Madrid, prueba la bici con controles táctiles y verifica ambas portadas.
+`npm run smoke:fleet` drives all seven vehicles with keyboard input, completes their automatic services, waits for a moving shift to end and checks its ghost and record after reloading. It also completes three taxi trips in Norway, picks up passengers and furniture in Madrid, tries the bike with touch controls and verifies both landing pages.
 
-## Ciudades
+## Cities
 
-Bahía Bonita sirve como introducción. Madrid reinterpreta Gran Vía, Callao y Plaza de España con el Edificio España, Carrión, Cines Callao y Metrópolis. San Francisco tiene una cuadrícula de casas victorianas y un puente rojo; Bangkok, un canal y un mercado; Río, fachadas de colores, montañas y un paseo marítimo; Miami, arquitectura art déco y playa.
+Bahía Bonita serves as an introduction. Madrid reimagines Gran Vía, Callao and Plaza de España with the Edificio España, Carrión, Cines Callao and Metrópolis. San Francisco has a grid of Victorian houses and a red bridge; Bangkok, a canal and a market; Rio, colorful facades, mountains and a waterfront promenade; Miami, art deco architecture and a beach.
 
-Son escenarios estilizados, no reproducciones cartográficas. Las rutas urbanas crecen desde 62 × 62 hasta 156 × 156 unidades. Todas las ciudades pueden elegirse desde el principio. Los turnos con al menos tres entregas abren equipos del taller; récords y medallas son locales a este navegador y se guardan por separado para cada modo.
+These are stylized settings, not geographically accurate recreations. City routes grow from 62 × 62 to 156 × 156 units. All cities are available from the start. Shifts with at least three deliveries unlock workshop equipment; records and medals are local to this browser and saved separately for each mode.
 
-La expansión añade Tokio (autopista elevada y neones), Arizona/Ruta 66 (mesas, cactus y motel), Noruega/Atlantic Road (islotes y puentes ondulados), Costa Amalfitana (terrazas, arcos y acantilados), Dubái (skyline escalonado y desierto) e Islandia (roca volcánica y auroras). Cada carretera tiene curvas, colores, elevaciones, geometría y nombres de salida propios. Sus enlaces usan `?city=tokyo`, `route66`, `norway`, `amalfi`, `dubai` e `iceland`.
+The expansion adds Tokyo (an elevated highway and neon lights), Arizona/Route 66 (mesas, cacti and a motel), Norway/Atlantic Road (islets and rolling bridges), the Amalfi Coast (terraces, arches and cliffs), Dubai (a tiered skyline and desert) and Iceland (volcanic rock and auroras). Each road has its own bends, colors, elevations, geometry and exit names. Their links use `?city=tokyo`, `route66`, `norway`, `amalfi`, `dubai` and `iceland`.
 
-## Contrarreloj y autopistas
+## Time attack and highways
 
-### Flota y servicios
+### Fleet and services
 
-Todos los vehículos están disponibles desde el principio en el garaje. Cada uno tiene modelo procedural, ruedas animadas y diferencias reales de velocidad, turbo, respuesta al giro y protección. La bici es muy ágil y vulnerable; la moto gana velocidad; el taxi destaca en recta; el 4x4 protege mejor; la pickup angular combina turbo y giros amplios; el camión responde más despacio sin perder el ritmo arcade. Los equipos del taller se aplican además del vehículo.
+All vehicles are available in the garage from the start. Each has a procedural model, animated wheels and real differences in speed, turbo, steering response and protection. The bike is very agile and vulnerable; the motorbike offers more speed; the taxi excels on straights; the 4x4 offers better protection; the angular pickup combines turbo with wide turns; the truck responds more slowly without losing the arcade pace. Workshop equipment applies on top of the vehicle's attributes.
 
-Roco, bici y moto llevan los pedidos originales. Coche, 4x4, pickup y AI taxi transportan **pasajeros visibles a bordo**: golpes, frenazos y curvas bruscas reducen su confort. El camión lleva **muebles y cajas**: la mudanza paga más, pero su carga es más delicada. En ciudad, recoge en el marcador con F y vuelve a usar F en el destino. Solo los repartos permiten pedidos dobles con G.
+Roco, the bike and the motorbike carry the original orders. The car, 4x4, pickup and AI taxi carry **visible passengers on board**: impacts, hard braking and sharp turns reduce their comfort. The truck carries **furniture and boxes**: moving jobs pay more, but their cargo is more delicate. In cities, pick up at the marker with F and use F again at the destination. Only delivery jobs allow double orders with G.
 
-En autopista empiezas con carga o pasajero; cada salida completa el servicio y despacha el siguiente automáticamente, sin aparcar ni regresar al almacén. Los tres servicios ganan 10–25 segundos por destino en contrarreloj y completan tres destinos en ruta libre. Los pasajeros y muebles reaccionan a la conducción brusca también en autopista; los pedidos originales siguen asegurados.
+On highways, you start with cargo or a passenger; each exit completes the service and automatically assigns the next one, without parking or returning to the warehouse. All three service types earn 10–25 seconds per destination in time attack and complete three destinations in Free ride. Passengers and furniture also react to rough driving on highways; the original orders remain secured.
 
-Récords y fantasmas se separan por vehículo, ciudad y modo. Los récords y trayectorias anteriores siguen perteneciendo a Roco; ampliar la flota no los sobrescribe. Los vehículos nuevos usan hasta 300 muestras adaptativas por fantasma para acotar el espacio de la flota completa; las trazas anteriores de Roco conservan su límite de 1.200. La selección se guarda localmente. Los enlaces admiten `?vehicle=bike`, `moto`, `car`, `offroad`, `cyber`, `truck`, `robotaxi` o `roco`, combinables con `city`.
+Records and ghosts are separated by vehicle, city and mode. Previous records and traces still belong to Roco; expanding the fleet does not overwrite them. New vehicles use up to 300 adaptive samples per ghost to bound storage for the entire fleet; previous Roco traces retain their 1,200-sample limit. The selection is saved locally. Links support `?vehicle=bike`, `moto`, `car`, `offroad`, `cyber`, `truck`, `robotaxi` or `roco`, combined with `city`.
 
-El contrarreloj clásico empieza con **90 segundos**. Cada entrega suma **10–25 segundos**, según distancia, rapidez y cuidado; las nuevas Quick runs mantienen siempre sus 90 segundos fijos. En el modo clásico los pedidos siguen después de la tercera entrega; el turno termina al agotarse el reloj. Pausar o cambiar de pestaña detiene la cuenta atrás. En las ciudades, **F** recoge un pedido y **G** acepta dos: el segundo también se deteriora mientras lo llevas, pero puedes entregar ambos sin volver a Miga.
+Classic time attack starts with **90 seconds**. Each delivery adds **10–25 seconds**, depending on distance, speed and care; the new Quick runs always keep their fixed 90 seconds. In classic mode, orders continue after the third delivery; the shift ends when the clock runs out. Pausing or switching tabs stops the countdown. In cities, **F** picks up one order and **G** accepts two: the second also deteriorates while you carry it, but you can deliver both without returning to Miga.
 
-**Siete autopistas cambian de dinámica:** carreteras con curvas, sin borde frontal ni límite longitudinal. Doce tramos reutilizables generan el escenario alrededor del robot mientras avanzas; las salidas aparecen cada 420 unidades. La cámara baja mira hacia delante. Con **Classic movement**, W sigue la dirección de la autopista y A/D cambia de carril; con **Steering**, W acelera y A/D gira el vehículo. **Shift** activa el turbo. La carga está asegurada y no hay conos, barreras ni peatones cruzando.
+**Seven highways change the dynamics:** winding roads with no forward boundary or longitudinal limit. Twelve reusable sections generate the scenery around the robot as you move; exits appear every 420 units. The low camera looks ahead. With **Classic movement**, W follows the highway's direction and A/D changes lanes; with **Steering**, W accelerates and A/D turns the vehicle. **Shift** activates turbo. Cargo is secured and there are no cones, barriers or pedestrians crossing.
 
-Arrancas con el primer pedido cargado. Entra en el desvío señalado para entregar automáticamente a ocho unidades del punto; recibes tiempo y el siguiente destino sin volver a la cafetería. Si te pasas una salida por 90 unidades, se señala la siguiente: no necesitas dar marcha atrás. La ruta urbana de Miami sigue disponible en el modo libre.
+You start with the first order loaded. Take the marked exit to deliver automatically within eight units of the service point; you receive time and the next destination without returning to the cafe. If you pass an exit by 90 units, the next one is marked: you do not need to reverse. Miami's city route remains available in Free ride mode.
 
-Las seis nuevas carreteras también permiten **Ruta libre**: tres entregas directas, sin cuenta atrás. Los puentes, salidas, sombra, robot y cámara siguen la misma elevación.
+The six new roads also support **Free ride**: three direct deliveries, with no countdown. Bridges, exits, the shadow, the robot and the camera all follow the same elevation.
 
-En contrarreloj, mantener más del 110% de la velocidad base de tu vehículo y equipo, hacia delante y dentro de la calzada durante 2,5 segundos de conducción rápida activa **Speed Flow**: puntos y un nivel de combo, hasta ×5. Aflojar hace bajar el progreso; no se gana estando quieto ni en pausa. Las entregas consecutivas añaden una bonificación creciente hasta 300 puntos base; perder una salida o chocar rompe esa racha.
+In time attack, maintaining more than 110% of your vehicle and equipment's base speed, moving forward and staying on the road for 2.5 seconds of fast driving activates **Speed Flow**: points and one combo level, up to ×5. Slowing down reduces progress; none is earned while stationary or paused. Consecutive deliveries add a growing bonus of up to 300 base points; missing an exit or crashing breaks that streak.
 
-Cada turno contrarreloj tiene tres objetivos con recompensas únicas: en autopista, tres entregas, tres Speed Flow y 1,5 km; en ciudad, tres entregas, tres aceleradores y dos pedidos al 90%. Un fantasma translúcido reproduce la trayectoria de tu mejor puntuación al repetir una autopista en contrarreloj. Se guarda localmente al terminar el turno, con un máximo de 1.200 muestras por destino y muestreo adaptativo para mantener acotado el almacenamiento. Los récords de las versiones anteriores de tres y seis ciudades se conservan al ampliar a doce destinos.
+Each time attack shift has three goals with one-time rewards: on highways, three deliveries, three Speed Flows and 1.5 km; in cities, three deliveries, three boosts and two orders at 90% care. A translucent ghost replays the path of your best-scoring run when you repeat a highway in time attack. It is saved locally at the end of the shift, with a maximum of 1,200 samples per destination and adaptive sampling to keep storage bounded. Records from the previous three- and six-city versions are preserved when expanding to twelve destinations.
 
-## Jugar
+## Playing
 
-- WASD o flechas: movimiento relativo a la cámara con Classic; acelerar, frenar/marcha atrás y girar con Steering.
-- Mayúsculas: turbo; la batería se recarga al dejar de usarlo.
-- Espacio: saltar obstáculos bajos.
-- F o botón táctil F: recoger/entregar cerca del marcador.
-- Arrastrar el fondo o Q/E: girar la cámara.
-- R o botón táctil R: volver al centro de la autopista sin avanzar ni saltar salidas; en ciudad, detenerse y volver a la última posición segura.
-- Escape o botón de pausa: pausar/reanudar.
+- WASD or arrow keys: camera-relative movement with Classic; accelerate, brake/reverse and turn with Steering.
+- Shift: turbo; the battery recharges when you stop using it.
+- Space: jump over low obstacles.
+- F or the F touch button: pick up/deliver near the marker.
+- Drag the background or use Q/E: rotate the camera.
+- R or the R touch button: return to the center of the highway without moving forward or skipping exits; in cities, stop and return to the last safe position.
+- Escape or the pause button: pause/resume.
 
-En **Ruta libre**, recoge cada pedido en Miga y sigue el marcador hasta su destino. El turno tiene tres entregas y no hay cuenta atrás. Ganas puntos por entregas, propinas por rapidez, derrapes limpios, rampas y pasar cerca de vecinos sin chocar. Los combos llegan hasta ×5, caducan tras diez segundos sin puntuar y se pierden al chocar.
+In **Free ride**, pick up each order at Miga and follow the marker to its destination. The shift has three deliveries and no countdown. You earn points for deliveries, speed-based tips, clean drifts, ramps and passing close to neighbors without colliding. Combos reach up to ×5, expire after ten seconds without scoring and are lost on collision.
 
-El café se derrama al girar fuerte; el helado se derrite y la pizza pierde temperatura. Los círculos verdes dan 2,4 segundos de superturbo y recargan batería, con doce segundos de recuperación. Las rampas permiten superar barreras; los charcos reducen agarre y velocidad. Chocar resta puntos y cuidado, pero no bloquea el turno. El taller permite elegir motor sport, batería XL o suspensión protectora.
+Coffee spills during sharp turns; ice cream melts and pizza cools down. Green rings grant 2.4 seconds of superturbo and recharge the battery, with a twelve-second cooldown. Ramps let you clear barriers; puddles reduce grip and speed. Collisions cost points and care, but do not prevent you from completing the shift. The workshop lets you choose a sport engine, an XL battery or protective suspension.
 
-Hay peatones, perros, otros robots y vecinos que saludan al recibir pedidos. El sonido es opcional, generado localmente y desactivado inicialmente. El juego no incluye analítica ni sube tus puntuaciones a un servidor. Si el almacenamiento local no está disponible, se muestra un aviso y el progreso solo vive en la página abierta.
+There are pedestrians, dogs, other robots and neighbors who wave when receiving orders. Sound is optional, generated locally and off by default. The game has no analytics and does not upload your scores to a server. If local storage is unavailable, a warning appears and progress exists only in the open page.
 
-## Publicar
+## Publishing
 
-El workflow `.github/workflows/pages.yml` ejecuta las pruebas, construye la portada y el juego y despliega `dist/` a GitHub Pages al subir cambios a `main`. El repositorio debe tener Pages habilitado con GitHub Actions como origen.
+The `.github/workflows/pages.yml` workflow runs tests, builds the landing page and game, and deploys `dist/` to GitHub Pages when changes are pushed to `main`. The repository must have Pages enabled with GitHub Actions as its source.
 
-Es un prototipo web, no un proyecto importable en Godot. Personaje y geometría son procedurales; las imágenes de la portada son capturas del propio juego. No incluye assets de Mario ni Crazy Taxi.
+This is a web prototype, not a project that can be imported into Godot. The character and geometry are procedural; landing-page images are screenshots of the game itself. It includes no Mario or Crazy Taxi assets.
 
-## Licencia
+## License
 
-[MIT](LICENSE). Puedes usar, modificar y redistribuir el proyecto conservando el aviso de licencia. Las dependencias mantienen sus respectivas licencias.
+[MIT](LICENSE). You may use, modify and redistribute the project while retaining the license notice. Dependencies retain their respective licenses.
