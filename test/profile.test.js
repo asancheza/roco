@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from '../src/game.js';
-import { PROFILE_KEY, emptyProfile, readProfile, writeProfile, recordRun } from '../src/profile.js';
+import { PROFILE_KEY, emptyProfile, readProfile, writeProfile, recordRun,recordsFor,runRecord,ghostFor,saveGhost } from '../src/profile.js';
 import {LEVELS} from '../src/levels.js';
 
 function storage() {
@@ -53,6 +53,32 @@ test('records and chosen equipment survive persistence',()=>{
   const profile={...recordRun(emptyProfile(),finished()),equipment:'sport'};
   writeProfile(local,profile);
   assert.deepEqual(readProfile(local),profile);
+});
+test('steering controls isolate records and ghosts, preserve classic saves and validate preferences',()=>{
+  const local=storage();
+  const classic={...newGame(6,'balanced','arcade','car'),phase:'finished',elapsed:90,timeLeft:0,points:1000,delivered:1,scores:[100]};
+  let profile=recordRun(emptyProfile(),classic);
+  const original=[[0,0,0,30,Math.PI],[1,0,0,20,Math.PI]];
+  saveGhost(profile,classic,original);
+  const old=structuredClone(profile);delete old.handling;delete old.graphics;delete old.steering;
+  writeProfile(local,old);
+  const migrated=readProfile(local);
+  assert.equal(migrated.handling,'arcade');assert.equal(migrated.graphics,'auto');
+  assert.deepEqual(migrated.fleet,profile.fleet);
+  const steering={...classic,handling:'steering',points:2000};
+  profile=recordRun(profile,steering);
+  const trace=[[0,0,0,30,Math.PI],[1,2,0,20,Math.PI+.2]];
+  saveGhost(profile,steering,trace);
+  assert.equal(runRecord(profile,classic).score,1000);assert.equal(runRecord(profile,steering).score,2000);
+  assert.equal(recordsFor(profile,'arcade','car','steering')[6].score,2000);
+  assert.deepEqual(ghostFor(profile,6,'car'),original);
+  assert.deepEqual(ghostFor(profile,6,'car',null,0,'steering'),trace);
+  assert.deepEqual(profile.fleet,migrated.fleet);
+  profile.handling='steering';profile.graphics='low';
+  writeProfile(local,profile);assert.deepEqual(readProfile(local),profile);
+  for(const invalid of [{handling:'unknown'},{graphics:'unknown'},{steering:[]},{steering:{car:{}}}]) {
+    writeProfile(local,{...profile,...invalid});assert.throws(()=>readProfile(local),/invalid format/);
+  }
 });
 test('invalid or unavailable storage surfaces an error instead of faking a saved profile',()=>{
   const local=storage();

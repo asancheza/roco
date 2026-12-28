@@ -46,11 +46,12 @@
         <button id="autodrive-toggle" class="autodrive-toggle hidden" aria-pressed="false">Autodrive OFF · T</button>
         <aside id="power-card" class="power-card hidden" aria-label="Power Ride item"><span id="power-counts"></span><strong id="power-name">EMPTY SLOT</strong><button id="power-use" disabled>USE · E</button><small id="power-effects"></small></aside>
         <details id="turn-goals" class="turn-goals" open aria-label="Shift goals"><summary><span id="flow-status">SHIFT GOALS</span><div class="flow-track"><span id="flow-fill"></span></div></summary><p id="goal-0"></p><p id="goal-1"></p><p id="goal-2"></p><p id="driving-line"></p><p id="ghost-status" class="ghost-status hidden"></p></details>
-        <section id="job-board" class="job-board hidden" aria-label="Choose your highway job">
+        <details id="job-board" class="job-board hidden" aria-label="Choose your highway job">
+          <summary id="job-summary">Local job · change with 1 / 2</summary>
           <div id="job-board-label">CHOOSE YOUR JOB · 1 / 2</div>
           <div class="job-options"><button id="job-0" aria-pressed="true"><strong>1 · Local</strong><span>Next exit</span><small>Standard fare</small></button><button id="job-1" aria-pressed="false"><strong>2 · Express</strong><span>Further exit</span><small>Bonus contract</small></button></div>
           <p id="contract-status"></p>
-        </section>
+        </details>
         <div id="bonus-pop" class="bonus-pop" role="status" aria-live="polite"></div>
         <div class="speed-lines" aria-hidden="true"></div>
         <div class="objective-card">
@@ -73,7 +74,10 @@
       </section>
 
       <section id="pause-panel" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-        <div class="modal-card"><div class="eyebrow">TAKE A BREATHER</div><h2 id="pause-title">No rush,<br /><em>Roco.</em></h2><p>Your shift is paused.</p><button id="resume" class="primary-button">Keep rolling <span>↗</span></button><button id="restart" class="text-button">Restart destination</button><button id="pause-garage" class="text-button">Destinations and garage</button></div>
+        <div class="modal-card"><div class="eyebrow">TAKE A BREATHER</div><h2 id="pause-title">No rush,<br /><em>Roco.</em></h2><p>Your shift is paused.</p><label class="graphics-choice">Graphics <select data-graphics aria-label="Paused graphics quality"><option value="auto">Auto</option><option value="high">High · shadows</option><option value="low">Low · lighter rendering</option></select></label><p class="graphics-note" data-quality-note></p><button id="resume" class="primary-button">Keep rolling <span>↗</span></button><button id="restart" class="text-button">Restart destination</button><button id="pause-garage" class="text-button">Destinations and garage</button></div>
+      </section>
+      <section id="abandon-panel" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="abandon-title">
+        <div class="modal-card"><h2 id="abandon-title">Leave this shift?</h2><p>This shift's score, jobs and mastery will be lost. Your previously saved records and cosmetics are safe.</p><button id="keep-shift" class="primary-button">Keep playing</button><button id="leave-shift" class="secondary-button">Leave and open garage</button></div>
       </section>
       <section id="finish" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="finish-title">
         <div class="modal-card finish-card">
@@ -100,6 +104,10 @@
           <div class="garage-section-title"><h3>Your fleet</h3><span>8 VEHICLES · 3 SERVICES</span></div>
           <div id="vehicle-list" class="vehicle-list" aria-label="Select vehicle and service"></div>
           <p id="vehicle-summary" class="vehicle-summary" role="status"></p>
+          <div class="garage-section-title"><h3>Driving controls</h3><span>SEPARATE RECORDS</span></div>
+          <div id="handling-list" class="equipment-list"><button class="equipment-card" data-handling="steering"><strong>Steering</strong><span>W accelerates. A/D steers. S brakes, then reverses. Vehicles turn instead of sliding sideways.</span></button><button class="equipment-card" data-handling="arcade"><strong>Classic movement</strong><span>Camera-relative movement. Your original records and ghosts. Fixed courses always use these controls.</span></button></div>
+          <p class="mastery-note">Roco keeps its original movement. Steering scores and ghosts are separate; switching back restores your classic record view.</p>
+          <label class="graphics-choice">Graphics <select data-graphics aria-label="Garage graphics quality"><option value="auto">Auto</option><option value="high">High · shadows</option><option value="low">Low · lighter rendering</option></select></label><p class="graphics-note" data-quality-note></p>
           <label id="autodrive-choice" class="autodrive-choice hidden"><input id="autodrive-enabled" type="checkbox" checked /> AI taxi Autodrive · highways only. Drives and takes exits; you choose Local / Express. No records or mastery. Local game simulation, not a real vehicle AI system.</label>
           <section id="driver-style"><div class="garage-section-title"><h3>Your driver</h3><span>COSMETIC AVATARS</span></div><div id="avatar-list" class="style-list"></div></section>
           <div class="garage-section-title"><h3>Body decoration</h3><span>NO PHYSICS CHANGES</span></div><div id="livery-list" class="style-list"></div><p id="style-summary" class="mastery-note" role="status"></p><canvas id="vehicle-preview" class="vehicle-preview" width="600" height="280" aria-label="Selected vehicle and driver preview"></canvas>

@@ -23,6 +23,7 @@ export function vehicleFor(id='roco') {
   return vehicle;
 }
 export function serviceFor(state) {return SERVICES[vehicleFor(state.vehicle).service];}
+export function steeringFor(state) {return state.handling==='steering'&&state.vehicle!=='roco'&&!state.course;}
 
 export const DRIVING_FEEL={
   roco:{throttle:5.8,brake:8,lean:.14,pitch:.07},

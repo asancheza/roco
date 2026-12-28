@@ -111,10 +111,22 @@ try {
     await boot(mobile,'?city=tokyo&vehicle=car');
     await mobile.locator('#quick-play').tap();await mobile.locator('#start-run').tap();
     await mobile.waitForFunction(()=>window.__roco.snapshot().elapsed>.1);
+    assert.equal((await mobile.evaluate(()=>window.__roco.quality())).effective,'low');
     await clearHud(mobile,`Classic taxi HUD: ${width} / ${height}`);
     const before=await snapshot(mobile);
     await touchHold(mobile,session,'KeyW',500);
     assert.ok((await snapshot(mobile)).z<before.z);
+    const heading=(await snapshot(mobile)).heading,touches=[];
+    for(const [id,key] of [[1,'KeyW'],[2,'KeyD']]) {
+      const box=await mobile.locator(`[data-key="${key}"]`).boundingBox();
+      touches.push({id,x:box.x+box.width/2,y:box.y+box.height/2});
+    }
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:touches});
+    await mobile.waitForTimeout(600);
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    assert.ok((await snapshot(mobile)).heading<heading-.1,'Two-finger touch must accelerate and steer, not strafe');
+    await touchHold(mobile,session,'KeyB',600);
+    assert.ok(Math.hypot((await snapshot(mobile)).vx,(await snapshot(mobile)).vz)<2,'Touch B must brake a steering vehicle');
     await context.close();
   }
   assert.deepEqual(errors,[]);

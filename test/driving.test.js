@@ -59,9 +59,46 @@ test('camera anticipates junctions and guidance prioritizes the green exit over 
   assert.ok(mobile.height>camera.height);assert.ok(camera.fov<=67);
   assert.equal(highwayGuidance(run).kind,'exit');
   place(run,-430);assert.equal(highwayGuidance(run).kind,'apex');
+  run.highwayExit=1;assert.equal(highwayGuidance(run).kind,'apex','Early preparation must not obscure the immediate yellow apex');
   assert.ok(Number.isFinite(highwayCamera(run).lookX));
   run.boosting=true;
   assert.ok(highwayCamera(run,false,true).fov<highwayCamera(run).fov);
+});
+test('exit guidance prepares early, then explains the green lane and exact automatic-service zone',()=>{
+  const run=playing(),stop=orderFor(run).stop;
+  for(const [ahead,phase,word] of [[190,'prepare',/exit-side/],[70,'turn',/green lane/],[0,'service',/automatic/],[-20,'service',/ring/]]) {
+    place(run,stop.z+ahead);
+    const guide=highwayGuidance(run);
+    assert.equal(guide.kind,'exit');assert.equal(guide.phase,phase);assert.match(guide.instruction,word);
+    assert.equal(guide.x,stop.x);assert.equal(guide.z,stop.z);
+  }
+  place(run,stop.z-45);assert.notEqual(highwayGuidance(run).kind,'exit');
+});
+test('steering vehicles cannot strafe at rest, turn progressively at speed, and reverse without rotating the body',()=>{
+  const run={...newGame(6,'balanced','route','car',null,0,'steering'),phase:'playing'};
+  const start=structuredClone(run);
+  for(let i=0;i<60;i++)step(run,{steer:1,throttle:0,x:1,z:0},1/60);
+  assert.equal(run.x,start.x);assert.equal(run.z,start.z);assert.equal(run.heading,start.heading);
+  for(let i=0;i<60;i++)step(run,{steer:0,throttle:1},1/60);
+  assert.ok(run.z<start.z-8);assert.ok(Math.hypot(run.vx,run.vz)>10);
+  const before=run.heading;
+  for(let i=0;i<30;i++)step(run,{steer:1,throttle:1},1/60);
+  assert.ok(run.heading<before-.1);assert.ok(run.heading>before-1);
+  for(let i=0;i<80;i++)step(run,{steer:0,throttle:0,brake:true,boost:true},1/60);
+  assert.equal(run.boosting,false);assert.ok(Math.hypot(run.vx,run.vz)<.1);
+  const heading=run.heading;
+  for(let i=0;i<100;i++)step(run,{steer:0,throttle:-1},1/60);
+  assert.ok(run.vx*Math.sin(run.heading)+run.vz*Math.cos(run.heading)<-10);
+  assert.ok(Math.abs(run.heading-heading)<.02,'Reverse must not turn the vehicle around');
+  const reverse=run.heading;
+  for(let i=0;i<30;i++)step(run,{steer:1,throttle:-1},1/60);
+  assert.ok(run.heading>reverse+.1,'Reversing must invert the steering yaw');
+  resetPosition(run);assert.equal(run.steering,0);
+  for(const vehicle of ['roco','car']) {
+    assert.deepEqual(newGame(0,'sport','arcade',vehicle,QUICK_COURSES[0].id,0,'steering'),
+      newGame(0,'sport','arcade',vehicle,QUICK_COURSES[0].id),'Fixed courses retain their original handling');
+  }
+  assert.equal(newGame(0,'balanced','route','roco',null,0,'steering').handling,'arcade');
 });
 test('highway recovery returns to the current road without skipping distance, jobs or pickups',()=>{
   for(const course of [null,'night-flow-v1','night-flow-v2','power-ride-v1',LONG_COURSE]) {

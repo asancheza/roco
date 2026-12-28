@@ -121,6 +121,7 @@ try {
   assert.equal(state.phase,'playing');assert.equal(state.vehicle,'roco');
   assert.equal(state.level,6);assert.equal(state.mode,'arcade');assert.equal(state.delivered,0);
   await page.keyboard.press('Escape');await page.locator('#pause-garage').click();
+  await page.locator('#leave-shift').click();
   for(const id of ['ocean','glow','alloy']) {
     const button=page.locator(`[data-cosmetic="${id}"]`);
     assert.equal(await button.isDisabled(),false);
@@ -144,7 +145,7 @@ try {
   await page.locator('[data-vehicle="roco"]').click();
   assert.equal(await page.locator('[data-cosmetic="ocean"]').getAttribute('aria-pressed'),'true');
   await page.locator('#start-run').click();
-  await page.locator('#job-1').click();
+  await page.locator('#job-summary').click();await page.locator('#job-1').click();
   assert.equal((await snapshot()).job,'express');
   const objective=await page.locator('.objective-card').boundingBox(),board=await page.locator('#job-board').boundingBox();
   assert.ok(objective.x+objective.width<=390/2-12);
@@ -160,7 +161,7 @@ try {
     await page.goto(`${base}/play/?city=tokyo&vehicle=truck`);
     await page.waitForFunction(()=>window.__roco?.renderer().calls>0);
     await page.locator('#start').click();await page.locator('#start-run').click();
-    await page.locator('#job-1').click();
+    await page.locator('#job-summary').click();await page.locator('#job-1').click();
     const overlaps=await page.evaluate(()=>{
       const board=document.getElementById('job-board').getBoundingClientRect();
       return [...document.querySelectorAll('.run-stats,.level-chip,.arcade-score,.turn-goals,.map-card,.objective-card,.bot-status')]

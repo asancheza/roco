@@ -59,10 +59,18 @@ export function highwayFork(z,level=5,course=null) {
 export function highwayGuidance(state) {
   const stop=highwayStop(state.highwayExit,state.level,state.course),ahead=state.z-stop.z;
   const fork=highwayFork(state.z-8,state.level,state.course);
-  if(ahead>-12&&ahead<120)return {kind:'exit',x:stop.x,z:stop.z,side:stop.side,label:`EXIT ${state.highwayExit+1} ${stop.side>0?'RIGHT':'LEFT'} · ${Math.max(0,Math.round(ahead))} m`};
+  const section=state.course?roadSection(state.z,state.course):null,apex=section?section.start-300*.6:0;
+  const atApex=section?.kind==='sweeper'&&state.z>apex-8&&state.z<apex+100;
+  if(ahead>-40&&ahead<200&&!(ahead>100&&atApex)) {
+    const phase=ahead>100?'prepare':ahead>25?'turn':'service';
+    return {kind:'exit',phase,x:stop.x,z:stop.z,side:stop.side,
+      label:`EXIT ${state.highwayExit+1} ${stop.side>0?'RIGHT':'LEFT'} · ${Math.max(0,Math.round(ahead))} m`,
+      instruction:phase==='prepare'?'Get into the exit-side lane. Follow the green signs.'
+        :phase==='turn'?'Slow down and follow the green lane off the main road.'
+        :'Drive through the glowing green ring. Service is automatic.'};
+  }
   if(state.course) {
-    const section=roadSection(state.z,state.course),apex=section.start-300*.6;
-    if(section.kind==='sweeper'&&state.z>apex-8&&state.z<apex+100)
+    if(atApex)
       return {kind:'apex',x:highwayX(apex,state.level,state.course),z:apex,label:'BRAKE BEFORE THE YELLOW APEX'};
     if(advancedCourse(state.course)&&fork.progress>0&&fork.progress<1)
       return {kind:'fork',x:fork.x,z:state.z-8,label:'CYAN: SHORT + TECHNICAL · MAIN: WIDE +10% SPEED'};

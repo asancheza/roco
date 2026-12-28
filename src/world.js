@@ -92,6 +92,18 @@ export function createWorld(canvas) {
   sun.shadow.radius = 3;
   scene.add(sun);
   scene.add(sun.target);
+  let graphics='auto',effectiveQuality='high';
+  function setQuality(value) {
+    if(!['auto','high','low'].includes(value))throw new RangeError('Unknown graphics quality');
+    graphics=value;
+    effectiveQuality=value==='auto'?(matchMedia('(pointer:coarse)').matches?'low':'high'):value;
+    renderer.setPixelRatio(Math.min(devicePixelRatio,effectiveQuality==='low'?1:2));
+    renderer.shadowMap.enabled=effectiveQuality==='high';
+    sun.castShadow=effectiveQuality==='high';
+    renderer.shadowMap.needsUpdate=true;
+  }
+  const quality=()=>({requested:graphics,effective:effectiveQuality,pixelRatio:renderer.getPixelRatio(),
+    shadows:renderer.shadowMap.enabled,width:canvas.width,height:canvas.height});
   box(350, 0.2, 350, 0xa5ccca, 0, -2.35, 0, 0,scene);
   const foundation = new THREE.Group();
   scene.add(foundation);
@@ -1036,5 +1048,5 @@ export function createWorld(canvas) {
     ghost.position.set(pose.x,pose.y+.15,pose.z);
     ghost.rotation.y=pose.heading;
   }
-  return { scene, renderer, camera, obstacles, robot, animate, celebrate, updateOcclusion, configure,showGhost,preview };
+  return { scene, renderer, camera, obstacles, robot, animate, celebrate, updateOcclusion, configure,showGhost,preview,setQuality,quality };
 }

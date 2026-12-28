@@ -48,6 +48,20 @@ Three-lane coin rows award 25 base points and two battery each. Moving, swaying 
 
 `npm run smoke:controls` checks brake-to-reverse and road recovery with real keys, destination/vehicle link selection and legacy challenge precedence. It also drives with actual touch input on small phones, landscape phones and tablets, activates a shield, recovers to the road and verifies that HUD panels do not overlap the controls, each other or the projected player. The narrow-screen course camera keeps the vehicle in view while looking ahead into bends.
 
+## Driving clarity and lighter rendering
+
+Green exit directions begin 200 units before service, then explain the slip lane and automatic service. Earlier signs, road arrows and a bright **eight-unit green service ring** mark the same original delivery zone; no road geometry or service radius changes. Goals and Local / Express job choices start collapsed. The job summary keeps the chosen exit and side visible; expand it or press **1 / 2** to change jobs.
+
+The garage offers **Steering** for the seven road vehicles: W accelerates, A/D progressively turns the vehicle, S brakes before reversing, and B brakes. Steering alone cannot move a stopped vehicle; reverse preserves the body's heading and reverses the steering response. **Classic movement** retains camera-relative controls and original records. Roco and all versioned fixed courses always retain their original handling. New profiles prefer Steering; existing saves keep Classic. Steering records and highway ghosts have their own per-vehicle/mode/destination banks, so they cannot overwrite classic scores or traces. Cosmetic mastery remains shared per vehicle.
+
+Pulse discs now show a target ring, lock status and distance using the same target selection as the actual shot. Without a lock, the UI explicitly says the disc fires straight. Confirmed first hits display a short impact ring and the actual awarded points inline instead of another central popup; pause freezes the effect and reduced-motion mode disables its expansion.
+
+Leaving an unfinished paused shift for the garage requires confirmation. **Keep playing / Escape** preserves and resumes the same shift; **Leave and open garage** discards only unfinished progress. Previously saved records and cosmetics remain intact.
+
+**Auto / High / Low graphics** can be changed in the garage or while paused and persist locally. Low caps pixel ratio at 1 and disables dynamic shadows; High caps it at 2 with shadows. At device pixel ratio 2, Low renders exactly 75% fewer pixels. Auto chooses Low for touch screens and High otherwise, using a heuristic, not a real-device performance benchmark. Quality never removes gameplay objects or changes simulation, routes, powers or competitive records.
+
+`npm run smoke:refinements` uses real controls to finish a three-stop Steering run, verifies separate saved records and classic ghosts, checks quality changes and pixel counts without advancing a paused run, cancels and confirms abandonment, and collects/fires a pulse with real no-target, lock and confirmed-hit feedback.
+
 ## Classic modes: one more run
 
 Highway Time Attack offers two jobs without stopping: **1 / Local** takes the next exit; **2 / Express** skips to a further exit for an optional 800-base-point contract premium, multiplied by your combo. Rush deliveries must beat their displayed deadline; passenger and moving contracts need at least 95% care. Switching closes 100 units before the local exit and never resets cargo condition, elapsed job time or the original Local tip budget. Failing the premium condition still allows a standard fare on arrival. Ordinary completed jobs still add 10–25 seconds.
@@ -101,7 +115,7 @@ Récords y fantasmas se separan por vehículo, ciudad y modo. Los récords y tra
 
 El contrarreloj clásico empieza con **90 segundos**. Cada entrega suma **10–25 segundos**, según distancia, rapidez y cuidado; las nuevas Quick runs mantienen siempre sus 90 segundos fijos. En el modo clásico los pedidos siguen después de la tercera entrega; el turno termina al agotarse el reloj. Pausar o cambiar de pestaña detiene la cuenta atrás. En las ciudades, **F** recoge un pedido y **G** acepta dos: el segundo también se deteriora mientras lo llevas, pero puedes entregar ambos sin volver a Miga.
 
-**Siete autopistas cambian de dinámica:** carreteras con curvas, sin borde frontal ni límite longitudinal. Doce tramos reutilizables generan el escenario alrededor del robot mientras avanzas; las salidas aparecen cada 420 unidades. La cámara baja mira hacia delante, **W** sigue la dirección de la autopista, **A/D** cambia de carril y **Shift** activa el turbo. La carga está asegurada y no hay conos, barreras ni peatones cruzando.
+**Siete autopistas cambian de dinámica:** carreteras con curvas, sin borde frontal ni límite longitudinal. Doce tramos reutilizables generan el escenario alrededor del robot mientras avanzas; las salidas aparecen cada 420 unidades. La cámara baja mira hacia delante. Con **Classic movement**, W sigue la dirección de la autopista y A/D cambia de carril; con **Steering**, W acelera y A/D gira el vehículo. **Shift** activa el turbo. La carga está asegurada y no hay conos, barreras ni peatones cruzando.
 
 Arrancas con el primer pedido cargado. Entra en el desvío señalado para entregar automáticamente a ocho unidades del punto; recibes tiempo y el siguiente destino sin volver a la cafetería. Si te pasas una salida por 90 unidades, se señala la siguiente: no necesitas dar marcha atrás. La ruta urbana de Miami sigue disponible en el modo libre.
 
@@ -113,7 +127,7 @@ Cada turno contrarreloj tiene tres objetivos con recompensas únicas: en autopis
 
 ## Jugar
 
-- WASD o flechas: movimiento relativo a la cámara.
+- WASD o flechas: movimiento relativo a la cámara con Classic; acelerar, frenar/marcha atrás y girar con Steering.
 - Mayúsculas: turbo; la batería se recarga al dejar de usarlo.
 - Espacio: saltar obstáculos bajos.
 - F o botón táctil F: recoger/entregar cerca del marcador.

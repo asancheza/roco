@@ -1,6 +1,6 @@
 import { LEVELS, EQUIPMENT, PARCELS, BOOST_PADS, actorsAt, hazardBoxes, rampAt } from './levels.js';
 import { highwayX,highwayHeight,highwayStop,highwayFork,highwayYaw,isHighway,HIGHWAY_EXIT_SPACING } from './highway.js';
-import {vehicleFor,serviceFor,DRIVING_FEEL} from './fleet.js';
+import {vehicleFor,serviceFor,steeringFor,DRIVING_FEEL} from './fleet.js';
 import {courseFor,challengeKey,courseGoals,roadSection,SECTION_LENGTH,courseDuration,advancedCourse,poweredCourse} from './courses.js';
 import {newSections,trackSections} from './sections.js';
 import {newPowers,stepPowers} from './powers.js';
@@ -16,7 +16,8 @@ export const INTERACTION_RADIUS = 2.8;
 export const WORLD_LIMIT = 31;
 export function depotFor(level) { return LEVELS[level].depot??DEPOT; }
 
-export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehicle = 'roco',course=null,mix=0) {
+export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehicle = 'roco',course=null,mix=0,handling='arcade') {
+  if(!['arcade','steering'].includes(handling))throw new RangeError('Unknown driving controls');
   if(course!==null) {
     const preset=courseFor(course);
     challengeKey(course,mix);
@@ -29,6 +30,7 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehic
   vehicleFor(vehicle);
   const state={
     level, equipment, mode, vehicle,course,mix:course?mix:0,capacity: gear.capacity,
+    handling:course||vehicle==='roco'?'arcade':handling,steering:0,
     apexes:0,momentum:0,apexClosed:-1,apexPending:-1,grip:1,cleanChain:0,bestCleanChain:0,
     timeLeft:courseDuration(course),timeEarned:0,deliveryDistance:0,queuedParcel:null,highwayExit:0,
     braking:false,routeLane:'road',gripRecovery:0,autoDriving:false,assisted:false,
@@ -54,6 +56,7 @@ export function newGame(level = 0, equipment = 'balanced', mode = 'route', vehic
     state.lastSafe={x:state.x,z:state.z};
     state.jobOrigin={x:state.x,z:state.z};
   }
+  if(steeringFor(state))state.heading=isHighway(state)?Math.PI+highwayYaw(state.z,level):Math.PI+.58;
   const service=serviceFor(state);
   state.missions=[
     {id:'deliveries',title:`Complete 3 ${service.plural}`,target:3,value:0,done:false,reward:500},
@@ -234,6 +237,7 @@ export function resetPosition(state) {
   state.boostTimer = 0;
   state.suspension = 0;
   state.suspensionV = 0;
+  state.steering=0;
 }
 
 export function circleHitsBox(x, z, box, radius = 0.72) {
@@ -300,8 +304,16 @@ function advance(state, input, dt, obstacles) {
       event.bonuses.push(award(state,40,'BOOST PICKUP'));
     }
   }
+  const steering=steeringFor(state)&&Number.isFinite(input.throttle);
+  if(steering) {
+    const speed=Math.hypot(state.vx,state.vz),forward=state.vx*Math.sin(state.heading)+state.vz*Math.cos(state.heading);
+    state.steering+=(Math.max(-1,Math.min(1,input.steer??0))-state.steering)*(1-Math.exp(-7*vehicle.handling*dt));
+    const direction=Math.abs(forward)>.2?Math.sign(forward):Math.sign(input.throttle);
+    state.heading-=state.steering*direction*1.9*vehicle.handling*Math.min(1,speed/5)/(1+speed/35)*dt;
+    input={...input,x:Math.sin(state.heading)*input.throttle,z:Math.cos(state.heading)*input.throttle};
+  }
   const length = Math.hypot(input.x, input.z);
-  const braking=advanced&&Boolean(input.brake);
+  const braking=(advanced||steering)&&Boolean(input.brake);
   state.braking=braking;
   const superTurbo=state.powers?.turbo>0;
   const boosting = !braking&&length > 0 && (superTurbo||state.boostTimer > 0 || (input.boost && state.battery > 1));
@@ -330,7 +342,7 @@ function advance(state, input, dt, obstacles) {
     * (wet ? 0.78 : shoulder?.65:1)*(expressLane?1.1:1)*(superTurbo?1.25:1);
   const draining = boosting && state.boostTimer === 0&&!superTurbo;
   state.battery = Math.max(0, Math.min(state.capacity, state.battery + (draining ? -28 : 17) * dt));
-  const response=advanced?(braking?feel.brake:length?feel.throttle*(turning&&boosting&&!followingFork?.5:1):4)
+  const response=advanced||steering?(braking?feel.brake:length?feel.throttle*(turning&&boosting&&!followingFork?.5:1):4)
     :(wet ? 2.4 : length ? 6.3*(turning&&boosting&&!followingFork?.5:1) : 10)*vehicle.handling;
   const blend = 1 - Math.exp(-response*dt);
   const dx = !braking&&length ? input.x / length : 0;
@@ -349,8 +361,8 @@ function advance(state, input, dt, obstacles) {
     state.styleCooldown=3;
     state.driftTime=0;
   }
-  state.turn = 0;
-  if (velocity > 0.15) {
+  state.turn = steering?-state.steering*Math.min(1,velocity/5):0;
+  if (!steering&&velocity > 0.15) {
     const goal = Math.atan2(state.vx, state.vz);
     const delta = Math.atan2(Math.sin(goal - state.heading), Math.cos(goal - state.heading));
     state.turn = Math.max(-1, Math.min(1, delta));

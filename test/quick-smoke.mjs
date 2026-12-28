@@ -83,6 +83,8 @@ try {
   assert.equal(state.equipment,'balanced');assert.equal(state.mix,0);
   assert.equal(await page.locator('#garage').isVisible(),false);
   assert.match(await page.locator('#record-chase').innerText(),/NEXT MILESTONE/);
+  assert.equal(await page.locator('#job-board').evaluate((element)=>element.open),false);
+  await page.locator('#job-summary').click();
   assert.match(await page.locator('#contract-status').innerText(),/Hold W/);
   await page.keyboard.press('2');assert.equal((await snapshot()).job,'express');
   await page.keyboard.press('1');
@@ -157,6 +159,7 @@ try {
   assert.equal(state.course,'night-flow-v1');assert.equal(state.mix,0);assert.equal(state.vehicle,'roco');
   assert.match(await page.locator('#record-chase').innerText(),/YOUR FRIEND/);
   await page.keyboard.press('Escape');await page.locator('#pause-garage').click();
+  await page.locator('#leave-shift').click();
   assert.equal(await page.locator('.course-card').count(),5);
   await page.locator('[data-course=\"skyline-shift-v2\"]').click();
   state=await snapshot();assert.equal(state.vehicle,'car');assert.equal(state.level,10);
@@ -183,7 +186,7 @@ try {
     assert.deepEqual(overlaps,[],`${width} / ${height}`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   }
-  await page.locator('#job-1').click();assert.equal((await snapshot()).job,'express');
+  await page.locator('#job-summary').click();await page.locator('#job-1').click();assert.equal((await snapshot()).job,'express');
   const button=await page.locator('[data-key=\"KeyW\"]').boundingBox();
   await page.mouse.move(button.x+button.width/2,button.y+button.height/2);
   await page.mouse.down();await page.waitForTimeout(400);await page.mouse.up();

@@ -6,13 +6,13 @@ import { LEVELS, EQUIPMENT, BOOST_PADS, RAMPS, actorsAt, hazardBoxes } from './l
 import { emptyProfile, readProfile, writeProfile, recordRun, recordsFor,runRecord,ghostFor,saveGhost,MEDALS } from './profile.js';
 import {highwayX as centerX,highwayYaw as roadYaw,highwayHeight as roadHeight,highwayStop as exitAt,highwayFork as forkAt,highwayRoute,HIGHWAY_ROUTES,isHighway,highwayCamera,highwayGuidance} from './highway.js';
 import {newReplay,captureReplay,replayAt,replayTimeAtZ} from './replay.js';
-import {VEHICLES,vehicleFor,serviceFor} from './fleet.js';
+import {VEHICLES,vehicleFor,serviceFor,steeringFor} from './fleet.js';
 import {COSMETICS,AVATARS,LIVERIES,masteryFor,masteryTitle,unlockedCosmetic,equipCosmetic,equipStyle,runAdvice} from './mastery.js';
 import {createDrivingAudio} from './driving-audio.js';
 import {QUICK_COURSES,LONG_COURSE,POWER_COURSE,courseFor,challengeKey,roadSection,courseCoach,readChallengeLink,challengeURL,courseDuration,advancedCourse,courseDistrict} from './courses.js';
 import {sectionResults} from './sections.js';
 import {canAutodrive,setAutodrive,autodriveInput} from './autodrive.js';
-import {POWER_ITEMS,usePower} from './powers.js';
+import {POWER_ITEMS,usePower,pulseTarget} from './powers.js';
 
 const $ = (id) => document.getElementById(id);
 let profile = emptyProfile();
@@ -52,7 +52,7 @@ if(incomingChallenge) {
   $('quick-note').textContent=`${LEVELS[selectedLevel].name} · ${vehicleFor(profile.vehicle).name}. Open the garage to start your selected ride or change its setup.`;
 }
 function freshRun() {
-  const run=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle,activeCourse,activeMix);
+  const run=newGame(selectedLevel,profile.equipment,selectedMode,profile.vehicle,activeCourse,activeMix,profile.handling);
   const {paint,lights,wheels,avatar='classic',livery='plain'}=masteryFor(profile,run.vehicle);
   return {...run,cosmetics:{paint,lights,wheels,avatar,livery}};
 }
@@ -97,7 +97,7 @@ function toast(message) {
 }
 function showBonus(bonus) {
   if(!bonus) return;
-  if(bonus.label==='COIN')return;
+  if(['COIN','DRONE PULSED'].includes(bonus.label))return;
   $('bonus-pop').textContent=bonus.points?`${bonus.label} +${bonus.points.toLocaleString('en-US')} · ×${bonus.combo}`:bonus.label;
   $('bonus-pop').classList.add('visible');
   bonusUntil=performance.now()+1800;
@@ -132,6 +132,12 @@ function persist() {
     $('storage-notice').classList.remove('hidden');
   }
 }
+function renderQuality() {
+  const setting=world.quality();
+  for(const select of document.querySelectorAll('[data-graphics]'))select.value=profile.graphics;
+  for(const note of document.querySelectorAll('[data-quality-note]'))note.textContent=
+    `${setting.effective==='low'?'Low: 1x resolution cap, no dynamic shadows.':'High: up to 2x resolution, dynamic shadows.'} Same roads, targets and physics. Auto uses Low on touch screens, High otherwise.`;
+}
 function renderGarage() {
   const mix=profile.quickRuns%3;
   $('course-list').innerHTML=[...QUICK_COURSES,courseFor(LONG_COURSE),courseFor(POWER_COURSE)].map((course)=>{
@@ -140,7 +146,7 @@ function renderGarage() {
   }).join('');
   const service=serviceFor({vehicle:profile.vehicle});
   $('level-list').innerHTML=LEVELS.map((level,i)=>{
-    const record=recordsFor(profile,selectedMode,profile.vehicle)[i];
+    const record=recordsFor(profile,selectedMode,profile.vehicle,profile.handling)[i];
     const recordText=record?`${MEDALS[record.medal]} · ${selectedMode==='arcade'?record.delivered+' '+(record.delivered===1?service.unit:service.plural):formatTime(record.time)}<br>${record.score.toLocaleString('en-US')} points`:'Your first run is waiting';
     const highway=isHighway({level:i,mode:selectedMode});
     const hidden=cityFilter==='highway'&&!highway||cityFilter==='city'&&highway;
@@ -148,6 +154,7 @@ function renderGarage() {
   }).join('');
   $('vehicle-list').innerHTML=VEHICLES.map((vehicle)=>`<button class="vehicle-card" data-vehicle="${vehicle.id}" aria-pressed="${vehicle.id===profile.vehicle}"><img src="../images/vehicle-${vehicle.id}.png" width="720" height="440" alt="" /><strong>${vehicle.name}</strong><span>${serviceFor({vehicle:vehicle.id}).name}</span></button>`).join('');
   const vehicle=vehicleFor(profile.vehicle);
+  for(const button of document.querySelectorAll('[data-handling]'))button.setAttribute('aria-pressed',String(button.dataset.handling===profile.handling));
   $('autodrive-choice').classList.toggle('hidden',!canAutodrive({vehicle:profile.vehicle,level:selectedLevel,mode:selectedMode,course:null}));
   $('vehicle-summary').textContent=`${vehicle.description} Speed ${Math.round(vehicle.speed*100)}% · Agility ${Math.round(vehicle.handling*100)}% · Impact damage ${Math.round(vehicle.protection*100)}%. Baseline: Roco = 100%. Separate records for each vehicle and mode.`;
   const mastery=masteryFor(profile,profile.vehicle);
@@ -172,7 +179,7 @@ function renderGarage() {
   }).join('');
   const level=LEVELS[selectedLevel];
   $('level-goal').textContent=isHighway({level:selectedLevel,mode:selectedMode})
-    ?`${highwayRoute(selectedLevel).name}: W accelerates, A/D changes lanes. ${service.id==='parcel'?'Deliver orders':service.id==='passenger'?'Drop off and pick up passengers':'Unload and load furniture'} automatically at each exit. ${selectedMode==='arcade'?'Turbo + clean driving = Speed Flow.':`Three ${service.plural}, no countdown.`}`
+    ?`${highwayRoute(selectedLevel).name}: W accelerates, A/D ${profile.handling==='steering'&&profile.vehicle!=='roco'?'steers the wheels':'changes lanes'}. ${service.id==='parcel'?'Deliver orders':service.id==='passenger'?'Drop off and pick up passengers':'Unload and load furniture'} automatically at each exit. ${selectedMode==='arcade'?'Turbo + clean driving = Speed Flow.':`Three ${service.plural}, no countdown.`}`
     :selectedMode==='arcade'
     ?`Start with 90 s. Each ${service.unit} adds 10–25 s. ${service.id==='parcel'?'F picks up one order; G accepts two.':`F: ${service.action.toLowerCase()} / complete job.`} Gold: 6 ${service.plural} and 85% care.`
     :`No countdown: three ${service.plural}. Gold: under ${formatTime(level.gold)} with 85% care.`;
@@ -184,6 +191,7 @@ function renderGarage() {
   state=freshRun();
   state.phase=phase;
   if(world) {world.configure(selectedLevel,selectedMode);world.preview(state,$('vehicle-preview'));}
+  renderQuality();
 }
 function openGarage() {
   if(state.phase==='playing') return;
@@ -195,6 +203,7 @@ function openGarage() {
   $('garage').classList.remove('hidden');
   $('finish').classList.add('hidden');
   $('pause-panel').classList.add('hidden');
+  $('abandon-panel').classList.add('hidden');
   $('hud').classList.add('hidden');
   $('pause').classList.add('hidden');
   $('intro').classList.add('hidden');
@@ -211,6 +220,16 @@ function closeGarage() {
   $('intro-footer').classList.remove('hidden');
   $('start').focus();
 }
+function requestGarage() {
+  if(state.phase!=='paused'){openGarage();return;}
+  $('pause-panel').classList.add('hidden');
+  $('abandon-panel').classList.remove('hidden');
+  $('keep-shift').focus();
+}
+function keepShift() {
+  $('abandon-panel').classList.add('hidden');
+  if(state.phase==='paused')pause();
+}
 function start() {
   state = freshRun();
   replay=isHighway(state)&&state.mode==='arcade'?newReplay(state):null;
@@ -223,9 +242,11 @@ function start() {
   $('intro-footer').classList.add('hidden');
   $('finish').classList.add('hidden');
   $('pause-panel').classList.add('hidden');
+  $('abandon-panel').classList.add('hidden');
   $('garage').classList.add('hidden');
   $('hud').classList.remove('hidden');
-  $('turn-goals').open=viewportWidth>600&&!matchMedia('(pointer:coarse)').matches&&!advancedCourse(state.course);
+  $('turn-goals').open=false;
+  $('job-board').open=false;
   $('pause').classList.remove('hidden');
   $('pause').setAttribute('aria-label','Pause game');
   document.body.classList.remove('perfect-service');
@@ -235,8 +256,9 @@ function start() {
   document.body.classList.toggle('quick-run',Boolean(state.course));
   document.body.classList.toggle('modern-run',advancedCourse(state.course));
   document.body.classList.toggle('power-run',Boolean(state.powers));
-  $('touch-brake').classList.toggle('hidden',!advancedCourse(state.course));
-  for(const button of document.querySelectorAll('[data-key="KeyS"]'))button.setAttribute('aria-label',advancedCourse(state.course)?'Brake, then reverse':'Reverse');
+  const hasBrake=advancedCourse(state.course)||steeringFor(state);
+  $('touch-brake').classList.toggle('hidden',!hasBrake);
+  for(const button of document.querySelectorAll('[data-key="KeyS"]'))button.setAttribute('aria-label',hasBrake?'Brake, then reverse':'Reverse');
   $('share-url').classList.add('hidden');$('share-status').textContent='';
   cameraYaw = 0.58;
   cameraReady = false;
@@ -245,7 +267,7 @@ function start() {
   $('city-time').textContent=LEVELS[state.level].time;
   $('level-number').textContent=state.course?`${courseDuration(state.course)===90?'QUICK RUN':'LONG TOUR'} · ${courseDuration(state.course)}s · MIX ${state.mix+1}`:`DESTINATION ${String(state.level+1).padStart(2,'0')} / ${LEVELS.length}`;
   $('level-name').textContent=state.course?courseFor(state.course).name:LEVELS[state.level].name;
-  $('equipment-name').textContent=`${vehicleFor(state.vehicle).name} · ${EQUIPMENT.find((gear)=>gear.id===state.equipment).name}`;
+  $('equipment-name').textContent=`${vehicleFor(state.vehicle).name} · ${EQUIPMENT.find((gear)=>gear.id===state.equipment).name}${steeringFor(state)?' · Steering':''}`;
   updateUI();
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
@@ -299,13 +321,14 @@ function activateItem() {
   const item=usePower(state);
   if(!item){toast('Empty slot. Collect a surprise box on the main road.');return;}
   beep(item.id==='pulse'?'flow':'boost');
-  toast(`${item.name}${item.duration?` · ${item.duration} seconds`:'. Aim for a rival drone ahead.'}`);
+  toast(`${item.name}${item.duration?` · ${item.duration} seconds`:state.powers.discs.at(-1)?.target!==null?' · target locked.':' · straight shot; no target in range.'}`);
   updateUI();
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
 }
 function acceptJob(id) {
   if(!chooseJob(state,id))return;
   beep('pickup');
+  $('job-board').open=false;
   updateUI();
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
 }
@@ -368,7 +391,8 @@ function finishTurn() {
       for(const value of values){const cell=document.createElement('td');cell.textContent=value;element.append(cell);}
       return element;
     }));
-    $('record-message').textContent=!previous||result.score>previous.score?`New record with ${vehicleFor(state.vehicle).name}!`:`Your record: ${previous.score.toLocaleString('en-US')} points${arcade?' · '+previous.delivered+' '+(previous.delivered===1?service.unit:service.plural):' · best time '+formatTime(recordsFor(profile,state.mode,state.vehicle)[state.level].time)}`;
+    $('record-message').textContent=!previous||result.score>previous.score?`New record with ${vehicleFor(state.vehicle).name}!`:`Your record: ${previous.score.toLocaleString('en-US')} points${arcade?' · '+previous.delivered+' '+(previous.delivered===1?service.unit:service.plural):' · best time '+formatTime(recordsFor(profile,state.mode,state.vehicle,state.handling)[state.level].time)}`;
+    if(steeringFor(state))$('record-message').textContent+=' Steering records only; classic records unchanged.';
     $('run-advice').textContent=`${previous&&result.score<=previous.score?`${(previous.score-result.score+1).toLocaleString('en-US')} points from a new best. `:''}${runAdvice(state)}`;
     if(state.course&&friendTarget!==null)$('run-advice').textContent=`${result.score>friendTarget?'Friend beaten!':`${(friendTarget-result.score+1).toLocaleString('en-US')} more points to beat your friend.`} ${runAdvice(state)}`;
     $('mastery-result').textContent=unlocks.length?`Unlocked: ${unlocks.map((item)=>item.name).join(' · ')}. Equip in the garage!`
@@ -398,10 +422,16 @@ function updateUI() {
     const p=state.powers,item=POWER_ITEMS.find((entry)=>entry.id===p.item);
     $('power-name').textContent=item?.name??'EMPTY SLOT';
     $('power-use').disabled=!item||state.phase!=='playing';
-    $('power-use').textContent=item?`USE · E`:'FIND A BOX';
+    const target=item?.id==='pulse'?pulseTarget(state):null;
+    $('power-use').textContent=item?.id==='pulse'?'FIRE · E':item?'USE · E':'FIND A BOX';
+    $('power-card').classList.toggle('target-locked',Boolean(target));
+    const hit=p.lastHit&&p.lastHit.until>state.elapsed;
+    $('power-card').classList.toggle('power-hit',Boolean(hit));
     $('power-counts').textContent=`POWER RIDE · ${p.coins} COINS · ${p.targets} HITS`;
     const active=POWER_ITEMS.filter((entry)=>entry.duration&&p[entry.id]>0);
-    $('power-effects').textContent=active.length?active.map((entry)=>`${entry.name}: ${p[entry.id].toFixed(1)}s`).join(' · ')
+    $('power-effects').textContent=hit?`HIT CONFIRMED · +${p.lastHit.points} points`
+      :item?.id==='pulse'?target?`Target locked · ${Math.round(state.z-target.z)} m ahead`:'No target in range. Fire straight, or wait for a lock.'
+      :active.length?active.map((entry)=>`${entry.name}: ${p[entry.id].toFixed(1)}s`).join(' · ')
       :item?'One slot. Use it before collecting another box.':'Boxes on the main road. Dodge drones or pulse them.';
   }
   const parcel = orderFor(state);
@@ -429,7 +459,7 @@ function updateUI() {
   ui.progress.style.background = state.condition < 40 ? '#ee997f' : '#b7ee79';
   ui['cargo-label'].textContent = pickup ? 'NO CARGO' : parcel.metric;
   ui['cargo-value'].textContent = pickup ? 'Ready to roll' : `${Math.round(state.condition)}%`;
-  $('parcel-hint').textContent=express?`W: accelerate · A/D: lanes · Shift: turbo. Automatic service at the exit. ${service.id==='parcel'?'Cargo secured.':parcel.hint}`:pickup&&arcade&&service.id==='parcel'?'F: one order · G: two orders. Two stops without returning to Miga.':pickup?`F: ${service.action.toLowerCase()}. Follow the marker to your destination.`:parcel.hint;
+  $('parcel-hint').textContent=express?`W: accelerate · A/D: ${steeringFor(state)?'steer':'lanes'} · Shift: turbo. Automatic service at the green ring. ${service.id==='parcel'?'Cargo secured.':parcel.hint}`:pickup&&arcade&&service.id==='parcel'?'F: one order · G: two orders. Two stops without returning to Miga.':pickup?`F: ${service.action.toLowerCase()}. Follow the marker to your destination.`:parcel.hint;
   ui['battery-value'].textContent = `${Math.round(state.battery)}/${state.capacity}`;
   ui.battery.style.width = `${state.battery/state.capacity*100}%`;
   $('turbo-label').textContent=state.boostTimer>0?`SUPER ${state.boostTimer.toFixed(1)}s`:'TURBO';
@@ -444,6 +474,9 @@ function updateUI() {
   const offers=jobOffers(state),choosing=canChooseJob(state);
   $('job-board').classList.toggle('hidden',!offers.length||state.phase==='finished');
   if(offers.length) {
+    const chosen=offers[state.job==='express'?1:0];
+    $('job-summary').textContent=`${state.job==='express'?'Express':'Local'} · Exit ${chosen.exit+1} ${chosen.stop.side>0?'RIGHT':'LEFT'}${choosing?' · 1 / 2':' · locked'}`;
+    if(!choosing)$('job-board').open=false;
     $('job-board-label').textContent=choosing?'CHOOSE YOUR JOB · 1 / 2':'JOB LOCKED · TAKE YOUR EXIT';
     for(const [i,offer] of offers.entries()) {
       const button=$(`job-${i}`);
@@ -475,6 +508,7 @@ function updateUI() {
   }
   const modern=advancedCourse(state.course);
   const guide=express?highwayGuidance(state):null;
+  if(guide?.kind==='exit')ui['task-description'].textContent=guide.instruction;
   $('driving-coach').classList.toggle('hidden',!modern);
   if(modern) {
     const district=courseDistrict(state.z,state.course);
@@ -482,7 +516,7 @@ function updateUI() {
     $('coach-text').textContent=state.elapsed<5?courseCoach(state):guide.kind==='road'?courseCoach(state):guide.label;
     $('driving-coach').dataset.kind=guide.kind;
     const pending=state.missions.find((mission)=>!mission.done);
-    $('active-goal').textContent=pending?`${pending.title} · ${pending.value}/${pending.target}`:'ALL GOALS COMPLETE';
+    $('active-goal').textContent=guide.kind==='exit'?guide.instruction:pending?`${pending.title} · ${pending.value}/${pending.target}`:'ALL GOALS COMPLETE';
     document.body.classList.toggle('braking',state.braking&&state.phase==='playing');
     document.body.classList.toggle('grip-recovered',state.gripRecovery>0&&state.phase==='playing');
   }
@@ -491,7 +525,7 @@ function updateUI() {
     const record=runRecord(profile,state),tracker=state.sections;
     const sectorBest=record?.sectionBests?.find((row)=>row.index===tracker.index);
     const net=state.points-tracker.start.points;
-    const ghostTime=replayTimeAtZ(ghostFor(profile,state.level,state.vehicle,state.course,state.mix),state.z);
+    const ghostTime=replayTimeAtZ(ghostFor(profile,state.level,state.vehicle,state.course,state.mix,state.handling),state.z);
     const delta=ghostTime===null?null:ghostTime-state.elapsed;
     $('split-status').textContent=`SECTION ${tracker.index+1}: ${net.toLocaleString('en-US')} pts${sectorBest?` / BEST ${sectorBest.score.toLocaleString('en-US')}`:''} · ${delta===null?'NO GHOST SPLIT':`${Math.abs(delta).toFixed(1)}s ${delta>=0?'AHEAD':'BEHIND'}`}`;
   }
@@ -506,7 +540,7 @@ function updateUI() {
   ui.interaction.classList.toggle('hidden', !near);
   $('double-order').classList.toggle('hidden',!near||!pickup||!arcade||service.id!=='parcel');
   ui['interaction-text'].textContent = pickup ? service.action : service.id==='passenger'?`Drop off ${stop.customer}`:service.id==='moving'?'Unload furniture':`Deliver to ${stop.customer}`;
-  ui['target-tag-label'].textContent = express?`EXIT ${state.highwayExit+1}`:pickup ? service.pickup.toUpperCase() : stop.customer.toUpperCase();
+  ui['target-tag-label'].textContent = express?`EXIT ${state.highwayExit+1} · ${stop.side>0?'RIGHT':'LEFT'}`:pickup ? service.pickup.toUpperCase() : stop.customer.toUpperCase();
   ui['target-tag-distance'].textContent = `${distance} m`;
   $('touch-interact').style.background = near ? '#d5fa76' : '';
   $('touch-interact').style.color=near?'#18221b':'';
@@ -659,13 +693,16 @@ function frame(timestamp) {
     }
     const horizontal = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
     const reverse=keys.has('KeyS')||keys.has('ArrowDown');
-    const forwardSpeed=-state.vx*Math.sin(cameraYaw)-state.vz*Math.cos(cameraYaw);
-    const brake=advancedCourse(state.course)&&(keys.has('KeyB')||reverse&&forwardSpeed>1);
+    const steering=steeringFor(state);
+    const forwardSpeed=steering?state.vx*Math.sin(state.heading)+state.vz*Math.cos(state.heading)
+      :-state.vx*Math.sin(cameraYaw)-state.vz*Math.cos(cameraYaw);
+    const brake=(advancedCourse(state.course)||steering)&&(keys.has('KeyB')||reverse&&forwardSpeed>1);
     const vertical = Number(reverse&&!brake) - Number(keys.has('KeyW') || keys.has('ArrowUp'));
     const input = state.autoDriving?autodriveInput(state):{
       x: horizontal * Math.cos(cameraYaw) + vertical * Math.sin(cameraYaw),
       z: -horizontal * Math.sin(cameraYaw) + vertical * Math.cos(cameraYaw),
       hop: keys.has('Space') || jumpRequested, boost: keys.has('ShiftLeft') || keys.has('ShiftRight'),brake,
+      ...(steering?{steer:horizontal,throttle:-vertical}:{}),
     };
     const event={hit:false,hopped:false,pad:false,ramp:false,actor:false,expired:false,missedExit:false,bonuses:[]};
     const ticks=Math.max(1,Math.ceil(dt/0.05));
@@ -693,7 +730,7 @@ function frame(timestamp) {
   const animationTime=['intro','menu'].includes(state.phase)?time:state.elapsed;
   const screen = world.animate(animationTime, state.phase === 'paused' ? 0 : dt, state, targetFor(state));
   const ghostActive=!state.assisted&&isHighway(state)&&state.mode==='arcade'&&['playing','paused'].includes(state.phase);
-  const trace=ghostFor(profile,state.level,state.vehicle,state.course,state.mix);
+  const trace=ghostFor(profile,state.level,state.vehicle,state.course,state.mix,state.handling);
   const ghost=ghostActive?replayAt(trace,state.elapsed):null;
   world.showGhost(ghost,state.vehicle);
   $('ghost-status').classList.toggle('hidden',!ghostActive);
@@ -734,7 +771,9 @@ $('power-use').addEventListener('click',activateItem);
 $('share-run').addEventListener('click',shareRun);
 $('start-run').addEventListener('click', start);
 $('close-garage').addEventListener('click', closeGarage);
-$('pause-garage').addEventListener('click', openGarage);
+$('pause-garage').addEventListener('click', requestGarage);
+$('keep-shift').addEventListener('click',keepShift);
+$('leave-shift').addEventListener('click',openGarage);
 $('finish-garage').addEventListener('click', openGarage);
 $('next-level').addEventListener('click',()=>{selectedLevel=Math.min(LEVELS.length-1,state.level+1);start();});
 $('level-list').addEventListener('click',(event)=>{
@@ -755,6 +794,17 @@ $('mode-list').addEventListener('click',(event)=>{
   if(!button) return;
   selectedMode=button.dataset.mode;
   renderGarage();
+});
+$('handling-list').addEventListener('click',(event)=>{
+  const button=event.target.closest('[data-handling]');
+  if(!button)return;
+  profile.handling=button.dataset.handling;
+  persist();renderGarage();
+  $('handling-list').querySelector(`[data-handling="${profile.handling}"]`).focus({preventScroll:true});
+});
+for(const select of document.querySelectorAll('[data-graphics]'))select.addEventListener('change',()=>{
+  world.setQuality(select.value);profile.graphics=select.value;
+  persist();renderQuality();
 });
 $('equipment-list').addEventListener('click',(event)=>{
   const button=event.target.closest('[data-gear]');
@@ -813,6 +863,14 @@ $('sound').addEventListener('click', async () => {
 });
 const handled = new Set(['KeyW','KeyA','KeyS','KeyD','KeyB','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','KeyF','KeyG','KeyR','KeyQ','KeyE','Escape','Digit1','Digit2']);
 window.addEventListener('keydown', (event) => {
+  if(!$('abandon-panel').classList.contains('hidden')) {
+    if(event.code==='Escape'){event.preventDefault();keepShift();}
+    else if(event.code==='Tab') {
+      event.preventDefault();
+      (document.activeElement===$('keep-shift')?$('leave-shift'):$('keep-shift')).focus();
+    }
+    return;
+  }
   if (!handled.has(event.code) || event.target.closest('input, textarea, select')) return;
   if (event.code === 'Space' && event.target.closest('button, a')) return;
   if(state.phase==='menu') {
@@ -867,6 +925,8 @@ canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault();
 
 try {
   world = createWorld(canvas);
+  world.setQuality(profile.graphics);
+  renderQuality();
   world.configure(state.level,state.mode);
   $('city-name').textContent=LEVELS[state.level].city;
   $('city-time').textContent=LEVELS[state.level].time;
@@ -880,6 +940,7 @@ try {
       snapshot: () => structuredClone(state),
       obstacles: () => structuredClone(world.obstacles),
       renderer: () => ({ calls: world.renderer.info.render.calls, triangles: world.renderer.info.render.triangles }),
+      quality: () => world.quality(),
       playerScreen: () => {
         const point=new THREE.Vector3(state.x,state.y+1,state.z).project(world.camera);
         return {x:(point.x*.5+.5)*viewportWidth,y:(-point.y*.5+.5)*viewportHeight};

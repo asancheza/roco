@@ -114,6 +114,7 @@ try {
   await capture('roco-arcade-mobile');
   await page.keyboard.press('Escape');
   await page.locator('#pause-garage').click();
+  await page.locator('#leave-shift').click();
   await page.locator('[data-mode="route"]').click();
   await page.locator('#start-run').click();
   assert.equal((await snapshot()).mode,'route');

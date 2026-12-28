@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,step} from '../src/game.js';
 import {POWER_COURSE,QUICK_COURSES,challengeURL,readChallengeLink} from '../src/courses.js';
-import {newPowers,powerObjects,usePower} from '../src/powers.js';
+import {newPowers,powerObjects,usePower,pulseTarget} from '../src/powers.js';
 import {highwayX,highwayHeight,highwayYaw} from '../src/highway.js';
 import {emptyProfile,recordRun,readProfile,writeProfile} from '../src/profile.js';
 import {sectionResults} from '../src/sections.js';
@@ -55,6 +55,10 @@ test('a homing disc visibly travels, slows a moving drone and only awards its fi
   usePower(run);assert.equal(run.powers.discs[0].target,0);assert.equal(run.powers.targets,0);
   for(let i=0;i<180;i++)step(run,{x:0,z:0},.01);
   assert.equal(run.powers.targets,1);assert.equal(run.powers.discs.length,0);assert.ok(run.points>=250);
+  assert.equal(run.powers.lastHit.points,250);
+  assert.ok(run.powers.lastHit.until>run.elapsed);
+  const hit=structuredClone(run.powers.lastHit);
+  run.phase='paused';step(run,{x:0,z:-1},.05);assert.deepEqual(run.powers.lastHit,hit);run.phase='playing';
   assert.equal(sectionResults(run).at(-1).skills,1);
   const drone=powerObjects(run).drones[0];assert.equal(drone.stunned,true);assert.ok(drone.z<initial);
   const before=drone.z;
@@ -63,6 +67,21 @@ test('a homing disc visibly travels, slows a moving drone and only awards its fi
   run.powers.item='pulse';usePower(run);assert.equal(run.powers.discs[0].target,null);
   for(let i=0;i<200;i++)step(run,{x:0,z:0},.01);
   assert.equal(run.powers.targets,1);assert.equal(run.powers.discs.length,0);
+  assert.deepEqual(run.powers.lastHit,hit,'A repeat strike cannot display another reward');
+});
+test('pulse targeting ignores behind, distant, off-lane and already-hit rivals and matches the actual shot',()=>{
+  const run=playing();place(run,-60);
+  const rivals=[{id:1,x:run.x,z:run.z+1},{id:2,x:run.x,z:run.z-100},
+    {id:3,x:run.x+24,z:run.z-5},{id:4,x:run.x,z:run.z-5,hit:true},
+    {id:5,x:run.x,z:run.z-50},{id:6,x:run.x+10,z:run.z-20}];
+  assert.equal(pulseTarget(run,rivals).id,6);
+  assert.equal(pulseTarget(run,rivals.slice(0,4)),null);
+  run.powers.item='pulse';
+  const target=pulseTarget(run);usePower(run);
+  assert.equal(run.powers.discs[0].target,target.id);
+  place(run,30);run.powers.item='pulse';
+  assert.equal(pulseTarget(run),null);usePower(run);
+  assert.equal(run.powers.discs.at(-1).target,null);
 });
 test('an untracked disc can hit a drone it physically reaches, never an imaginary target',()=>{
   const run=playing();place(run,-90);

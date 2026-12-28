@@ -174,6 +174,7 @@ try {
   await capture('roco-mobile');
   await page.keyboard.press('Escape');
   await page.locator('#pause-garage').click();
+  await page.locator('#leave-shift').click();
   await page.locator('[data-gear="sport"]').click();
   assert.equal((await page.evaluate(()=>window.__roco.profile())).equipment,'sport');
   await page.reload();

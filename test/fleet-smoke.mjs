@@ -134,6 +134,7 @@ try {
   assert.match(await page.locator('#pause-panel').innerText(),/Your shift is paused/);
   assert.equal(await page.locator('#pause').getAttribute('aria-label'),'Resume game');
   await page.locator('#pause-garage').click();
+  await page.locator('#leave-shift').click();
   await capture('fleet-mobile-garage');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 

@@ -96,6 +96,7 @@ try {
   await start('iceland');
   await page.keyboard.press('Escape');
   await page.locator('#pause-garage').click();
+  await page.locator('#leave-shift').click();
   await page.locator('[data-filter="highway"]').click();
   assert.equal(await page.locator('.level-card:visible').count(),7);
   await capture('world-tour-mobile-garage');

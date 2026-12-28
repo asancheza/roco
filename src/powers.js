@@ -9,7 +9,7 @@ export const POWER_ITEMS=[
 ];
 export function newPowers() {
   return {item:null,shield:0,turbo:0,magnet:0,coins:0,targets:0,boxes:0,
-    furthest:30,closedCoin:-1,closedBox:-1,closedDrone:-1,collected:[],taken:[],drones:[],discs:[],contact:0};
+    furthest:30,closedCoin:-1,closedBox:-1,closedDrone:-1,collected:[],taken:[],drones:[],discs:[],contact:0,lastHit:null};
 }
 export function powerObjects(state) {
   if(!state.powers)return {coins:[],boxes:[],drones:[]};
@@ -33,6 +33,10 @@ export function powerObjects(state) {
   }
   return {coins,boxes,drones};
 }
+export function pulseTarget(state,drones=powerObjects(state).drones) {
+  return drones.filter((d)=>!d.hit&&d.z<state.z&&state.z-d.z<100&&Math.abs(d.x-state.x)<24)
+    .sort((a,b)=>b.z-a.z)[0]??null;
+}
 export function usePower(state) {
   if(!poweredCourse(state.course))throw new RangeError('Items are only available in Power Ride.');
   if(state.phase!=='playing')return null;
@@ -40,8 +44,7 @@ export function usePower(state) {
   if(!item)return null;
   p.item=null;
   if(item.id==='pulse') {
-    const target=powerObjects(state).drones.filter((d)=>!d.hit&&d.z<state.z&&state.z-d.z<100&&Math.abs(d.x-state.x)<24)
-      .sort((a,b)=>b.z-a.z)[0];
+    const target=pulseTarget(state);
     p.discs.push({x:state.x,z:state.z-2,life:1.8,target:target?.id??null});
   } else p[item.id]=item.duration;
   return item;
@@ -73,7 +76,11 @@ export function stepPowers(state,dt,award) {
       let drone=p.drones.find((entry)=>entry.id===struck.id);
       if(!drone){drone={id:struck.id,offset:0,until:0,hit:false};p.drones.push(drone);}
       drone.until=state.elapsed+6;
-      if(!drone.hit){drone.hit=true;p.targets++;bonuses.push(award(state,250,'DRONE PULSED',true));}
+      if(!drone.hit){
+        drone.hit=true;p.targets++;
+        const bonus=award(state,250,'DRONE PULSED',true);bonuses.push(bonus);
+        p.lastHit={x:struck.x,z:struck.z,until:state.elapsed+1.5,points:bonus.points};
+      }
       disc.life=0;
     }
   }

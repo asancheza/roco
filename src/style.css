@@ -181,7 +181,7 @@ h1 span{font-family:inherit;font-style:normal;font-weight:650;color:#aeb8d4;lett
 .modern-run .arcade-score .combo-track,.modern-run .level-chip,.modern-run .map-card,.modern-run .objective-card,.modern-run .target-tag,.modern-run .interaction{display:none!important}
 .modern-run .turn-goals{top:270px}
 .modern-run .job-board{top:auto;bottom:170px;left:4.2%;transform:none;width:290px}
-.modern-run .job-board>div:first-child,.modern-run .job-options small{display:none}
+.modern-run .job-board>#job-board-label,.modern-run .job-options small{display:none}
 .modern-run .job-options button{padding:8px}
 .modern-run .job-options strong{font-size:10px}
 .modern-run .touch-actions [data-key=Space],.modern-run #touch-interact{display:none}
@@ -237,7 +237,7 @@ h1 span{font-family:inherit;font-style:normal;font-weight:650;color:#aeb8d4;lett
   .intro .quick-note{font-size:9px;max-width:270px}
   .intro>.secondary-button{font-size:10px;padding:8px 12px}
   .intro .intro-description{margin:15px 0}
-  .quick-run:not(.modern-run) .job-board>div:first-child{display:none}
+  .quick-run:not(.modern-run) .job-board>#job-board-label{display:none}
   .quick-run:not(.modern-run) .arcade-score{top:175px}
   .quick-run:not(.modern-run) .arcade-score>strong{font-size:22px;margin:4px 0}
   .quick-run:not(.modern-run) .arcade-score .combo-track{display:none}
@@ -251,7 +251,17 @@ h1 span{font-family:inherit;font-style:normal;font-weight:650;color:#aeb8d4;lett
 .cosmetic-card[data-cosmetic=ocean] strong{color:#8fe0e5}
 .cosmetic-card[data-cosmetic=sunset] strong{color:#efb49d}
 .job-board{position:fixed;left:50%;top:92px;transform:translateX(-50%);width:420px;padding:11px;background:#151923ee;border:1px solid #ffffff20;border-radius:12px;pointer-events:auto}
-.job-board>div:first-child{font-size:9px;color:#bcc8db;font-weight:700;letter-spacing:1px;margin-bottom:8px}
+.job-board>#job-board-label{font-size:9px;color:#bcc8db;font-weight:700;letter-spacing:1px;margin-bottom:8px}
+.job-board>summary{cursor:pointer;font-size:10px;font-weight:700;color:#cfddbf;line-height:1.5;min-height:28px;align-content:center}
+.job-board[open]>summary{margin-bottom:8px}
+.graphics-choice{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;margin:12px 0;color:#d9e3ed}
+.graphics-choice select{max-width:75%;padding:10px;border:1px solid #ffffff30;border-radius:7px;background:#1c1f28;color:#eef1f7;font:inherit}
+.graphics-note{font-size:10px!important;line-height:1.6!important;color:#aab1bf!important;margin:8px 0 16px!important}
+.power-card.target-locked{border-color:#8ddce9;box-shadow:0 0 18px #8ddce922}
+.power-card.power-hit{border-color:#d1a4ed}
+.power-card.power-hit>small{color:#e4c4fc}
+.modal-card{max-height:calc(100dvh - 32px);overflow-y:auto}
+summary:focus-visible,select:focus-visible{outline:2px solid #9edce6;outline-offset:3px}
 .job-options{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .job-options button{min-width:0;text-align:left;color:#eef1f7;background:#212631;border:1px solid #ffffff20;border-radius:7px;padding:10px}
 .job-options button[aria-pressed=true]{border-color:#b7ee7990;background:#29342b}
@@ -277,13 +287,14 @@ button:focus-visible{outline:2px solid #9edce6;outline-offset:3px}
   .job-options button{padding:6px}
   .job-options strong{font-size:9px}
   .job-options span{font-size:8px}.job-options small{display:none}
-  .job-board>div:first-child{font-size:8px;letter-spacing:.3px}
+  .job-board>#job-board-label{font-size:8px;letter-spacing:.3px}
   .job-board>p{font-size:7px}
 }
 @media(max-width:600px){
   .cosmetic-list{grid-template-columns:repeat(2,minmax(0,1fr))}
   .job-board{left:auto;right:16px;top:auto;bottom:218px;width:155px;transform:none;padding:8px}
-  .job-board>div:first-child{font-size:7px;letter-spacing:.2px;line-height:1.5}
+  .job-board>#job-board-label{font-size:7px;letter-spacing:.2px;line-height:1.5}
+  .job-board>summary{font-size:9px}
   .job-options{grid-template-columns:1fr;gap:5px}
   .job-options button{padding:9px 7px;min-height:48px}
   .job-options strong{font-size:9px}.job-options span{font-size:8px}
@@ -320,7 +331,7 @@ button:focus-visible{outline:2px solid #9edce6;outline-offset:3px}
   .highway-run:not(.modern-run) .turn-goals{left:16px;top:310px;width:calc(50vw - 24px);padding:7px}
   .highway-run:not(.modern-run) .turn-goals[open]{z-index:3;max-height:180px;overflow-y:auto}
   .highway-run:not(.modern-run) .job-board{top:220px;bottom:auto;width:calc(50vw - 24px);padding:6px}
-  .highway-run:not(.modern-run) .job-board>div:first-child{display:none}
+  .highway-run:not(.modern-run) .job-board>#job-board-label{display:none}
   .highway-run:not(.modern-run) .job-options button{padding:6px;min-height:0}
   .highway-run:not(.modern-run) .job-options strong{font-size:9px;line-height:1.2}
   .highway-run:not(.modern-run) .job-options span{font-size:8px;line-height:1.2;margin-top:3px}
@@ -341,7 +352,7 @@ button:focus-visible{outline:2px solid #9edce6;outline-offset:3px}
   .controls{display:none}
   .bot-status{bottom:22px}
   .objective-card{bottom:225px}
-  .map-card{bottom:245px}
+  .map-card{bottom:285px}
   .modern-run .job-board,.power-card{bottom:200px}
 }
 @media(max-width:600px) and (max-height:700px){
@@ -395,7 +406,8 @@ button:focus-visible{outline:2px solid #9edce6;outline-offset:3px}
   .turn-goals[open]{max-height:130px;overflow-y:auto;z-index:3}
   .bot-status{bottom:12px;padding:8px 12px}
   .job-board,.modern-run .job-board{left:12px;right:auto;top:185px;bottom:auto;width:130px;transform:none;padding:6px}
-  .job-board>div:first-child,.job-board>p,.job-options small{display:none}
+  .job-board>#job-board-label,.job-board>p,.job-options small{display:none}
+  .job-board[open]{max-height:calc(100dvh - 290px);overflow-y:auto}
   .job-options,.modern-run .job-options{grid-template-columns:1fr}
   .job-options button,.modern-run .job-options button{padding:6px;min-height:0}
   .job-options strong,.modern-run .job-options strong{font-size:9px}

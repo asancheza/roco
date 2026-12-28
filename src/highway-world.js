@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {highwayX as centerX,highwayYaw as roadYaw,highwayHeight as roadHeight,highwayStop as exitAt,highwayFork as forkAt,highwayRoute,isHighway,HIGHWAY_WIDTH,highwayGuidance} from './highway.js';
 import {roadSection,SECTION_LENGTH,advancedCourse,courseDistrict,poweredCourse} from './courses.js';
-import {powerObjects} from './powers.js';
+import {powerObjects,pulseTarget} from './powers.js';
 
 function createRouteWorld(scene,material,label,level,course=null) {
   const highwayX=(z)=>centerX(z,level,course),highwayYaw=(z)=>roadYaw(z,level,course);
@@ -84,7 +84,7 @@ function createRouteWorld(scene,material,label,level,course=null) {
   const apexMaterial=course?label('LIFT TURBO · APEX','#ffe1a0','#51462c',1024,256):null;
   if(apexMaterial)ownedMaterials.add(apexMaterial);
   let arrows;
-  if(advancedCourse(course)) {
+  {
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1.3,0,1.7,1.3,0,1.7,0,0,-1.7],3));
     geometry.computeVertexNormals();
@@ -120,6 +120,10 @@ function createRouteWorld(scene,material,label,level,course=null) {
     const shield=new THREE.Mesh(new THREE.SphereGeometry(2.3,16,10),glowMaterial(0x8ddce9,.18));
     const magnet=new THREE.Mesh(new THREE.TorusGeometry(12,.08,4,40),glowMaterial(0xb7ee79,.55));
     magnet.rotation.x=Math.PI/2;
+    const lock=new THREE.Mesh(new THREE.TorusGeometry(2.4,.12,4,32),glowMaterial(0x8ddce9,.85));
+    const impact=new THREE.Mesh(new THREE.TorusGeometry(2.6,.18,4,32),glowMaterial(0xd1a4ed,.85));
+    lock.rotation.x=impact.rotation.x=Math.PI/2;
+    group.add(lock,impact);
     const trail=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.6),glowMaterial(0xffbc81,.7),8);
     trail.frustumCulled=false;group.add(shield,magnet,trail);
     const transform=new THREE.Object3D();
@@ -136,6 +140,16 @@ function createRouteWorld(scene,material,label,level,course=null) {
     powerVisuals=(state)=>{
       stateTime=state.elapsed;
       const objects=powerObjects(state),p=state.powers;
+      const target=p.item==='pulse'?pulseTarget(state,objects.drones):null;
+      lock.visible=Boolean(target);
+      if(target)lock.position.set(target.x,highwayHeight(target.z)+1.8,target.z);
+      const hit=p.lastHit,remaining=hit?Math.max(0,hit.until-state.elapsed)/1.5:0;
+      impact.visible=remaining>0;
+      if(remaining>0) {
+        impact.position.set(hit.x,highwayHeight(hit.z)+1.8,hit.z);
+        impact.scale.setScalar(reduced?1:1+(1-remaining)*2);
+        impact.material.opacity=remaining*.85;
+      }
       draw(coins,objects.coins,1.3);draw(boxes,objects.boxes,1.8);draw(discs,p.discs,1.6);
       draw(marks,objects.boxes,3.7,1,false);
       drones.forEach(({model,core},i)=>{
@@ -326,6 +340,15 @@ function createRouteWorld(scene,material,label,level,course=null) {
     box(service,3,1.3,3,0xe5c7a2,0,0.85,65);
     box(service,5,0.2,4,0x8bac7e,0,3,65);
     for(const x of [-2,2]) box(service,0.15,2.8,0.15,0x647f70,x,1.5,65);
+    const ringMaterial=new THREE.MeshBasicMaterial({color:0xb7ee79,side:THREE.DoubleSide});
+    ownedMaterials.add(ringMaterial);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(7.5,8,48),ringMaterial);
+    ring.rotation.x=-Math.PI/2;ring.position.set(0,.27,60);service.add(ring);
+    for(const x of [-6,6])for(const z of [54,66])glow(service,.18,6,.18,0xb7ee79,x,3,z);
+    const serviceMaterial=label('AUTO SERVICE','#eaffd0','#376858',512,128);
+    ownedMaterials.add(serviceMaterial);
+    const serviceSign=new THREE.Mesh(new THREE.PlaneGeometry(9,2.1),serviceMaterial);
+    serviceSign.position.set(0,7,60);service.add(serviceSign);
     bake(service);
     const board=new THREE.Group();
     parent.add(board);
@@ -344,11 +367,11 @@ function createRouteWorld(scene,material,label,level,course=null) {
       slip.update(stop.z-60);
       service.position.x=stop.x;
       service.position.y=highwayHeight(stop.z,level);
-      board.position.set(highwayX(stop.z+70,level)+side*19,highwayHeight(stop.z+70,level),130);
+      board.position.set(highwayX(stop.z+170,level)+side*19,highwayHeight(stop.z+170,level),230);
       if(sign.material.map) sign.material.map.dispose();
       ownedMaterials.delete(sign.material);
       sign.material.dispose();
-      sign.material=label(`${stop.name} ${side>0?'→':'←'}`,'#f3f6da','#376858',1024,256);
+      sign.material=label(`EXIT ${index+1} ${side>0?'RIGHT →':'← LEFT'}`,'#f3f6da','#376858',1024,256);
       ownedMaterials.add(sign.material);
     }};
   });
